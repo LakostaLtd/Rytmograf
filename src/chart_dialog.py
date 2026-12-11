@@ -1,0 +1,311 @@
+import math
+from datetime import datetime, timedelta
+
+import gi
+import cairo
+
+gi.require_version("Gtk", "4.0")
+from gi.repository import GLib, Gtk
+
+
+PERIODS = [
+    ("day", "День", 0),
+    ("10days", "10 дней", 9),
+    ("month", "Месяц", 29),
+    ("year", "Год", 364),
+]
+
+
+class ChartDialog(Gtk.Dialog):
+    def __init__(self, parent, history_db):
+        super().__init__(transient_for=parent, modal=True)
+        self.set_title("График прогресса")
+        self.set_default_size(760, 520)
+        self.history_db = history_db
+        self.period = "10days"
+        self.hover_x = None
+        self.data = []
+
+        box = self.get_content_area()
+        box.set_spacing(8)
+        box.set_margin_top(12)
+        box.set_margin_bottom(12)
+        box.set_margin_start(12)
+        box.set_margin_end(12)
+
+        periods_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        self.period_buttons = {}
+        for key, label, _days in PERIODS:
+            btn = Gtk.ToggleButton(label=label)
+            btn.connect("toggled", self._on_period_toggled, key)
+            periods_row.append(btn)
+            self.period_buttons[key] = btn
+        box.append(periods_row)
+
+        legend = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
+        speed_legend = Gtk.Label()
+        speed_legend.set_markup(
+            '<span foreground="#83cdbd">●</span> Скорость, симв./мин'
+        )
+        acc_legend = Gtk.Label()
+        acc_legend.set_markup(
+            '<span foreground="#e0be69">●</span> Точность, %'
+        )
+        legend.append(speed_legend)
+        legend.append(acc_legend)
+        box.append(legend)
+
+        self.area = Gtk.DrawingArea()
+        self.area.set_vexpand(True)
+        self.area.set_draw_func(self._draw)
+        self.area.set_hexpand(True)
+
+        motion = Gtk.EventControllerMotion()
+        motion.connect("motion", self._on_motion)
+        motion.connect("leave", self._on_leave)
+        self.area.add_controller(motion)
+
+        box.append(self.area)
+
+        close_button = Gtk.Button(label="Закрыть")
+        close_button.connect("clicked", lambda *_: self.close())
+        close_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        close_row.set_halign(Gtk.Align.END)
+        close_row.append(close_button)
+        box.append(close_row)
+
+        self._set_period("10days")
+
+    def _on_period_toggled(self, button, key):
+        if button.get_active():
+            for k, b in self.period_buttons.items():
+                if k != key:
+                    b.set_active(False)
+            self._set_period(key)
+
+    def _set_period(self, key):
+        self.period = key
+        self.period_buttons[key].set_active(True)
+        self._reload()
+
+    def _reload(self):
+        days = next((d for k, _l, d in PERIODS if k == self.period), 9)
+        start_of_today = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+        since = (start_of_today - timedelta(days=days)).isoformat(timespec="seconds")
+        raw = self.history_db.get_results_since(since)
+
+        if self.period in ("month", "year"):
+            self.data = self._aggregate_by_day(raw)
+        else:
+            self.data = raw
+
+        self.area.queue_draw()
+        
+    @staticmethod
+    def _aggregate_by_day(items):
+        buckets = {}
+        for item in items:
+            day = item["date"][:10]
+            b = buckets.setdefault(day, {"speed": 0, "accuracy": 0.0, "count": 0})
+            b["speed"] += item["speed"]
+            b["accuracy"] += item["accuracy"]
+            b["count"] += 1
+        result = []
+        for day in sorted(buckets):
+            b = buckets[day]
+            result.append({
+                "date": day + "T00:00:00",
+                "speed": round(b["speed"] / b["count"]),
+                "accuracy": b["accuracy"] / b["count"],
+                "aggregated": True,
+                "count": b["count"],
+            })
+        return result
+
+    def _on_motion(self, _controller, x, y):
+        self.hover_x = x
+        self.area.queue_draw()
+
+    def _on_leave(self, _controller):
+        self.hover_x = None
+        self.area.queue_draw()
+
+    # ---------- Отрисовка ----------
+
+    def _draw(self, area, cr, width, height):
+        # Фон
+        cr.set_source_rgb(0.137, 0.153, 0.184)  # #23272f
+        cr.paint()
+
+        if not self.data:
+            cr.set_source_rgb(0.61, 0.65, 0.67)
+            cr.select_font_face("sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
+            cr.set_font_size(14)
+            text = "За выбранный период нет тренировок"
+            ext = cr.text_extents(text)
+            cr.move_to((width - ext.width) / 2, height / 2)
+            cr.show_text(text)
+            return
+
+        margin = {"top": 20, "right": 50, "bottom": 40, "left": 50}
+        plot_w = width - margin["left"] - margin["right"]
+        plot_h = height - margin["top"] - margin["bottom"]
+
+        speeds = [d["speed"] for d in self.data]
+        accs = [d["accuracy"] for d in self.data]
+
+        max_speed = max(10, math.ceil(max(speeds) / 20) * 20)
+        min_acc = max(0, math.floor(min(accs) / 10) * 10 - 5)
+        max_acc = 100
+
+        n = len(self.data)
+
+        def x_for(i):
+            if n == 1:
+                return margin["left"] + plot_w / 2
+            return margin["left"] + (i / (n - 1)) * plot_w
+
+        def y_speed(v):
+            return margin["top"] + plot_h - (v / max_speed) * plot_h
+
+        def y_acc(v):
+            return margin["top"] + plot_h - ((v - min_acc) / (max_acc - min_acc)) * plot_h
+
+        # Сетка
+        cr.set_line_width(1)
+        for i in range(5):
+            t = i / 4
+            y = margin["top"] + plot_h - t * plot_h
+            cr.set_source_rgba(0.20, 0.23, 0.26, 0.6)
+            cr.move_to(margin["left"], y)
+            cr.line_to(margin["left"] + plot_w, y)
+            cr.stroke()
+
+            cr.set_source_rgb(0.61, 0.65, 0.67)
+            cr.select_font_face("sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
+            cr.set_font_size(10)
+            speed_val = round(t * max_speed)
+            ext = cr.text_extents(str(speed_val))
+            cr.move_to(margin["left"] - 8 - ext.width, y + 3)
+            cr.show_text(str(speed_val))
+
+            acc_val = round(min_acc + t * (max_acc - min_acc))
+            text = f"{acc_val}%"
+            cr.move_to(margin["left"] + plot_w + 8, y + 3)
+            cr.show_text(text)
+
+        # Оси
+        cr.set_source_rgb(0.20, 0.23, 0.26)
+        cr.move_to(margin["left"], margin["top"])
+        cr.line_to(margin["left"], margin["top"] + plot_h)
+        cr.line_to(margin["left"] + plot_w, margin["top"] + plot_h)
+        cr.stroke()
+
+        # Подписи дат
+        label_step = max(1, math.ceil(n / 6))
+        cr.set_source_rgb(0.61, 0.65, 0.67)
+        cr.set_font_size(10)
+        for i in range(n):
+            if i % label_step != 0 and i != n - 1:
+                continue
+            date_str = self.data[i]["date"][:10]
+            try:
+                d = datetime.fromisoformat(date_str)
+                label = d.strftime("%d.%m")
+            except ValueError:
+                label = date_str
+            ext = cr.text_extents(label)
+            cr.move_to(x_for(i) - ext.width / 2, height - 12)
+            cr.show_text(label)
+
+        # Линии
+        def draw_series(y_func, color):
+            cr.set_source_rgb(*color)
+            cr.set_line_width(2)
+            for i, d in enumerate(self.data):
+                x = x_for(i)
+                y = y_func(d["speed"] if y_func is y_speed else d["accuracy"])
+                if i == 0:
+                    cr.move_to(x, y)
+                else:
+                    cr.line_to(x, y)
+            cr.stroke()
+
+        draw_series(y_speed, (0.51, 0.80, 0.74))   # accent #83cdbd
+        draw_series(y_acc, (0.88, 0.75, 0.41))     # record #e0be69
+
+        # Точки
+        for i, d in enumerate(self.data):
+            x = x_for(i)
+            cr.set_source_rgb(0.51, 0.80, 0.74)
+            cr.arc(x, y_speed(d["speed"]), 4, 0, 2 * math.pi)
+            cr.fill()
+            cr.set_source_rgb(0.88, 0.75, 0.41)
+            cr.arc(x, y_acc(d["accuracy"]), 4, 0, 2 * math.pi)
+            cr.fill()
+
+        # Tooltip
+        if self.hover_x is not None and n > 0:
+            self._draw_tooltip(cr, width, height, margin, plot_w, n, x_for, y_speed, y_acc)
+
+    def _draw_tooltip(self, cr, width, height, margin, plot_w, n, x_for, y_speed, y_acc):
+        # Найти ближайшую точку
+        best_i = min(range(n), key=lambda i: abs(x_for(i) - self.hover_x))
+        if abs(x_for(best_i) - self.hover_x) > plot_w / n / 2 + 20:
+            return
+
+        d = self.data[best_i]
+        x = x_for(best_i)
+
+        # Вертикальная линия
+        cr.set_source_rgba(1, 1, 1, 0.2)
+        cr.set_line_width(1)
+        cr.move_to(x, margin["top"])
+        cr.line_to(x, margin["top"] + (height - margin["top"] - margin["bottom"]))
+        cr.stroke()
+
+        # Подготовка текста
+        date_str = d["date"][:10]
+        try:
+            dt = datetime.fromisoformat(date_str)
+            date_label = dt.strftime("%d.%m.%Y")
+        except ValueError:
+            date_label = date_str
+
+        lines = [date_label]
+        if d.get("aggregated"):
+            lines.append(f"Среднее за день · {d['count']}")
+        lines.append(f"Скорость: {d['speed']} симв./мин")
+        lines.append(f"Точность: {d['accuracy']:.1f}%")
+
+        cr.select_font_face("sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
+        cr.set_font_size(11)
+
+        max_w = 0
+        for line in lines:
+            ext = cr.text_extents(line)
+            max_w = max(max_w, ext.width)
+
+        padding = 8
+        line_h = 15
+        box_w = max_w + padding * 2
+        box_h = len(lines) * line_h + padding * 2
+
+        bx = x + 12
+        if bx + box_w > width - 10:
+            bx = x - box_w - 12
+        by = margin["top"] + 10
+
+        # Фон
+        cr.set_source_rgba(0.10, 0.12, 0.14, 0.95)
+        cr.rectangle(bx, by, box_w, box_h)
+        cr.fill_preserve()
+        cr.set_source_rgba(1, 1, 1, 0.15)
+        cr.set_line_width(1)
+        cr.stroke()
+
+        # Текст
+        cr.set_source_rgb(0.95, 0.96, 0.96)
+        for idx, line in enumerate(lines):
+            cr.move_to(bx + padding, by + padding + (idx + 1) * line_h - 4)
+            cr.show_text(line)
