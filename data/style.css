@@ -1,0 +1,138 @@
+/* Rytmograf — кастомные стили */
+
+.live-panel {
+    background: #22262d;
+    border: 1px solid #343a43;
+    border-radius: 10px;
+    padding: 12px 18px;
+}
+
+.live-panel label.title-4 {
+    font-feature-settings: "tnum";
+    color: #f2f4f5;
+}
+
+.live-panel label.dim-label {
+    color: #9ba5aa;
+    font-size: 11px;
+    letter-spacing: 0.5px;
+}
+
+.record-badge {
+    background: rgba(224, 190, 105, 0.15);
+    color: #e0be69;
+    border: 1px solid rgba(224, 190, 105, 0.45);
+    border-radius: 999px;
+    padding: 4px 12px;
+    font-size: 11px;
+    font-weight: bold;
+    letter-spacing: 1px;
+}
+
+/* Кнопки */
+
+button.suggested-action {
+    background: #83cdbd;
+    color: #17191f;
+    border: 1px solid #83cdbd;
+    border-radius: 7px;
+    font-weight: 600;
+    padding: 6px 18px;
+}
+
+button.suggested-action:hover {
+    background: #9bdaca;
+    border-color: #9bdaca;
+}
+
+button.suggested-action:disabled {
+    opacity: 0.5;
+}
+
+/* Обычные кнопки — secondary по умолчанию */
+
+button {
+    border-radius: 7px;
+}
+
+button.destructive-action {
+    background: transparent;
+    color: #e47777;
+    border: 1px solid rgba(228, 119, 119, 0.35);
+}
+
+button.destructive-action:hover {
+    background: rgba(228, 119, 119, 0.10);
+    border-color: #e47777;
+}
+
+/* Поле текста */
+
+textview {
+    background: #22262d;
+    color: #9ba5aa;
+}
+
+textview > text {
+    background: #22262d;
+    padding: 12px;
+}
+
+scrolledwindow {
+    border: 1px solid #343a43;
+    border-radius: 10px;
+}
+
+scrollbar {
+    background: transparent;
+}
+
+scrollbar slider {
+    background: #343a43;
+    border-radius: 4px;
+    min-width: 6px;
+    min-height: 6px;
+}
+
+scrollbar slider:hover {
+    background: #9ba5aa;
+}
+
+/* Диалоги */
+
+dialog {
+    background: #22262d;
+}
+
+dialog .dialog-action-area button {
+    border-radius: 7px;
+}
+
+/* Заголовок */
+
+label.title-2 {
+    color: #f2f4f5;
+    letter-spacing: -0.5px;
+}
+
+/* Кнопки A− / A+ */
+
+button.font-button {
+    min-width: 34px;
+    padding: 4px 10px;
+    border: 1px solid #343a43;
+    background: transparent;
+    color: #f2f4f5;
+}
+
+button.font-button:hover {
+    border-color: #83cdbd;
+    color: #83cdbd;
+}
+
+label.font-size-value {
+    color: #83cdbd;
+    font-weight: 600;
+    font-feature-settings: "tnum";
+    min-width: 50px;
+}

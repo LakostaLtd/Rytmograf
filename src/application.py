@@ -1,3 +1,6 @@
+import os
+import sys
+
 import gi
 
 gi.require_version("Gtk", "4.0")
@@ -16,20 +19,17 @@ class RytmografApplication(Gtk.Application):
         settings = Gtk.Settings.get_default()
         settings.set_property("gtk-application-prefer-dark-theme", True)
 
-        css = """
-        .record-badge {
-            background: rgba(224, 190, 105, 0.15);
-            color: #e0be69;
-            border: 1px solid rgba(224, 190, 105, 0.45);
-            border-radius: 999px;
-            padding: 4px 12px;
-            font-size: 11px;
-            font-weight: bold;
-            letter-spacing: 1px;
-        }
-        """
+        css_path = os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            "data",
+            "style.css",
+        )
         provider = Gtk.CssProvider()
-        provider.load_from_data(css.encode("utf-8"))
+        try:
+            provider.load_from_path(css_path)
+        except Exception as e:
+            print(f"Не удалось загрузить CSS {css_path}: {e}", file=sys.stderr)
+            return
         Gtk.StyleContext.add_provider_for_display(
             Gdk.Display.get_default(),
             provider,
