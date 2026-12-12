@@ -162,7 +162,6 @@ class RytmografWindow(Gtk.ApplicationWindow):
         self.time_label = self._make_metric(live_panel, "Время")
         self.errors_label = self._make_metric(live_panel, "Ошибки")
 
-        # Бейдж «Новый рекорд»
         self.record_badge = Gtk.Label(label="★ Новый рекорд")
         self.record_badge.add_css_class("record-badge")
         self.record_badge.set_visible(False)
@@ -256,7 +255,6 @@ class RytmografWindow(Gtk.ApplicationWindow):
         self.settings.last_exercise = self.exercises[idx].id
         self._hide_record_badge()
 
-        # Сброс состояния завершённой тренировки
         self._stop_live_timer()
         self.training_start_time = None
         self.training_duration = 0.0
@@ -266,6 +264,7 @@ class RytmografWindow(Gtk.ApplicationWindow):
         self.exercise_dropdown.set_sensitive(True)
 
         self._load_exercise(idx)
+
     def _load_exercise(self, idx: int):
         ex = self.exercises[idx]
         self.engine.load(ex.text)
@@ -389,7 +388,7 @@ class RytmografWindow(Gtk.ApplicationWindow):
             self.record_badge.set_visible(True)
 
         self.start_button.set_sensitive(True)
-        self.start_button.set_label("Повторить")
+        self.start_button.set_label("Начать")
         self.exercise_dropdown.set_sensitive(True)
         self._render_text()
         self._update_live_metrics()
