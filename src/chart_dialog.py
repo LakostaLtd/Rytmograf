@@ -94,27 +94,35 @@ class ChartDialog(Gtk.Dialog):
         since = (start_of_today - timedelta(days=days)).isoformat(timespec="seconds")
         raw = self.history_db.get_results_since(since)
 
-        if self.period in ("month", "year"):
-            self.data = self._aggregate_by_day(raw)
+        if self.period == "year":
+            self.data = self._aggregate_by_week(raw)
         else:
             self.data = raw
 
-        self.area.queue_draw()
-        
+        self.area.queue_draw()        
+
     @staticmethod
-    def _aggregate_by_day(items):
+    def _aggregate_by_week(items):
         buckets = {}
         for item in items:
-            day = item["date"][:10]
-            b = buckets.setdefault(day, {"speed": 0, "accuracy": 0.0, "count": 0})
+            try:
+                dt = datetime.fromisoformat(item["date"])
+            except ValueError:
+                continue
+            # Понедельник — начало недели (ISO)
+            week_start = (dt - timedelta(days=dt.weekday())).replace(
+                hour=0, minute=0, second=0, microsecond=0
+            )
+            key = week_start.date().isoformat()
+            b = buckets.setdefault(key, {"speed": 0, "accuracy": 0.0, "count": 0})
             b["speed"] += item["speed"]
             b["accuracy"] += item["accuracy"]
             b["count"] += 1
         result = []
-        for day in sorted(buckets):
-            b = buckets[day]
+        for week_key in sorted(buckets):
+            b = buckets[week_key]
             result.append({
-                "date": day + "T00:00:00",
+                "date": week_key + "T00:00:00",
                 "speed": round(b["speed"] / b["count"]),
                 "accuracy": b["accuracy"] / b["count"],
                 "aggregated": True,
@@ -274,7 +282,10 @@ class ChartDialog(Gtk.Dialog):
 
         lines = [date_label]
         if d.get("aggregated"):
-            lines.append(f"Среднее за день · {d['count']}")
+            if self.period == "year":
+                lines.append(f"Среднее за неделю · {d['count']}")
+            else:
+                lines.append(f"Среднее за день · {d['count']}")
         lines.append(f"Скорость: {d['speed']} симв./мин")
         lines.append(f"Точность: {d['accuracy']:.1f}%")
 
