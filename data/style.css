@@ -70,11 +70,12 @@ button.destructive-action:hover {
 
 textview {
     background: #22262d;
-    color: #9ba5aa;
+    color: #5a626b;
 }
 
 textview > text {
     background: #22262d;
+    color: #5a626b;
     padding: 12px;
 }
 
@@ -136,3 +137,16 @@ label.font-size-value {
     font-feature-settings: "tnum";
     min-width: 50px;
 }
+
+progressbar > trough {
+    background: #343a43;
+    border-radius: 4px;
+    min-height: 6px;
+}
+
+progressbar > trough > progress {
+    background: #83cdbd;
+    border-radius: 4px;
+    min-height: 6px;
+}
+

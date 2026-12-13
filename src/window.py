@@ -43,6 +43,7 @@ class RytmografWindow(Gtk.ApplicationWindow):
         self._last_keycode = None
         self._last_key_time = 0.0
         self._current_run_is_record = False
+        self.speed_history = []
 
         self._build_ui()
         self._apply_settings()
@@ -152,7 +153,8 @@ class RytmografWindow(Gtk.ApplicationWindow):
 
         live_panel = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=24)
         live_panel.add_css_class("live-panel")
-        self.speed_label = self._make_metric(live_panel, "Скорость")
+        self.speed_label = self._make_metric(live_panel, "Скорость (симв./мин)")
+        self.wpm_label = self._make_metric(live_panel, "Скорость (слов/мин)")
         self.accuracy_label = self._make_metric(live_panel, "Точность")
         self.time_label = self._make_metric(live_panel, "Время")
         self.errors_label = self._make_metric(live_panel, "Ошибки")
@@ -165,6 +167,10 @@ class RytmografWindow(Gtk.ApplicationWindow):
 
         box.append(live_panel)
 
+        self.progress_bar = Gtk.ProgressBar()
+        self.progress_bar.set_show_text(False)
+        box.append(self.progress_bar)
+
         self.text_view = Gtk.TextView()
         self.text_view.set_editable(False)
         self.text_view.set_cursor_visible(False)
@@ -172,12 +178,12 @@ class RytmografWindow(Gtk.ApplicationWindow):
         self.text_view.set_monospace(True)
         self.text_buffer = self.text_view.get_buffer()
 
-        self.tag_correct = self.text_buffer.create_tag("correct", foreground="#83cdbd")
+        self.tag_correct = self.text_buffer.create_tag("correct", foreground="#e8ecef")
         self.tag_error = self.text_buffer.create_tag(
-            "error", background="rgba(228,119,119,0.18)", foreground="#e47777"
+            "error", foreground="#e47777"
         )
         self.tag_corrected = self.text_buffer.create_tag(
-            "corrected", background="rgba(224,190,105,0.12)", foreground="#e0be69"
+            "corrected", foreground="#e0be69"
         )
         self.tag_current = self.text_buffer.create_tag(
             "current", underline=Pango.Underline.SINGLE
@@ -187,6 +193,12 @@ class RytmografWindow(Gtk.ApplicationWindow):
         scrolled.set_vexpand(True)
         scrolled.set_child(self.text_view)
         box.append(scrolled)
+
+        self.speed_chart = Gtk.DrawingArea()
+        self.speed_chart.set_content_height(60)
+        self.speed_chart.set_hexpand(True)
+        self.speed_chart.set_draw_func(self._draw_speed_chart)
+        box.append(self.speed_chart)
 
         buttons_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
         self.start_button = Gtk.Button(label="Начать")
@@ -292,6 +304,8 @@ class RytmografWindow(Gtk.ApplicationWindow):
     def _start_current(self):
         self._hide_record_badge()
         self._current_run_is_record = False
+        self.speed_history = []
+        self.speed_chart.queue_draw()
         self.engine.start()
         self.training_start_time = None
         self.training_duration = 0.0
@@ -315,6 +329,8 @@ class RytmografWindow(Gtk.ApplicationWindow):
         self.training_start_time = None
         self.training_duration = 0.0
         self._current_run_is_record = False
+        self.speed_history = []
+        self.speed_chart.queue_draw()
         self._hide_record_badge()
         self.start_button.set_sensitive(True)
         self.start_button.set_label("Начать")
@@ -327,6 +343,8 @@ class RytmografWindow(Gtk.ApplicationWindow):
         self.training_start_time = None
         self.training_duration = 0.0
         self._current_run_is_record = False
+        self.speed_history = []
+        self.speed_chart.queue_draw()
         self._hide_record_badge()
         self.start_button.set_sensitive(True)
         self.start_button.set_label("Начать")
@@ -392,7 +410,76 @@ class RytmografWindow(Gtk.ApplicationWindow):
             self.timer_id = None
             return False
         self._update_live_metrics()
+        self._record_speed_snapshot()
         return True
+
+    def _record_speed_snapshot(self):
+        elapsed = self._elapsed()
+        if elapsed <= 0:
+            return
+        typed = self.engine.position
+        minutes = elapsed / 60.0
+        speed = round(typed / minutes) if typed > 0 else 0
+        self.speed_history.append((elapsed, speed))
+        self.speed_chart.queue_draw()
+
+    def _draw_speed_chart(self, area, cr, width, height):
+        cr.set_source_rgb(0.137, 0.153, 0.184)
+        cr.paint()
+
+        if len(self.speed_history) < 2:
+            cr.set_source_rgb(0.61, 0.65, 0.67)
+            cr.select_font_face("sans", 0, 0)
+            cr.set_font_size(11)
+            cr.move_to(8, height / 2 + 4)
+            cr.show_text("График скорости появится во время набора")
+            return
+
+        margin_left = 36
+        margin_right = 6
+        margin_top = 6
+        margin_bottom = 10
+        plot_w = width - margin_left - margin_right
+        plot_h = height - margin_top - margin_bottom
+
+        times = [t for t, _ in self.speed_history]
+        speeds = [s for _, s in self.speed_history]
+        t_min = times[0]
+        t_max = times[-1] if times[-1] > t_min else t_min + 1
+        s_max = max(speeds) if max(speeds) > 0 else 10
+
+        def x_for(t):
+            return margin_left + ((t - t_min) / (t_max - t_min)) * plot_w
+
+        def y_for(s):
+            return margin_top + plot_h - (s / s_max) * plot_h
+
+        # Сетка
+        cr.set_line_width(1)
+        cr.set_source_rgba(0.20, 0.23, 0.26, 0.6)
+        for i in range(3):
+            y = margin_top + (i / 2) * plot_h
+            cr.move_to(margin_left, y)
+            cr.line_to(margin_left + plot_w, y)
+            cr.stroke()
+
+        # Подпись максимума
+        cr.set_source_rgb(0.61, 0.65, 0.67)
+        cr.set_font_size(9)
+        cr.move_to(4, margin_top + 4)
+        cr.show_text(str(s_max))
+
+        # Линия
+        cr.set_source_rgb(0.51, 0.80, 0.74)
+        cr.set_line_width(2)
+        for i, (t, s) in enumerate(self.speed_history):
+            x = x_for(t)
+            y = y_for(s)
+            if i == 0:
+                cr.move_to(x, y)
+            else:
+                cr.line_to(x, y)
+        cr.stroke()
 
     def _elapsed(self) -> float:
         if self.training_start_time is None:
@@ -407,6 +494,7 @@ class RytmografWindow(Gtk.ApplicationWindow):
         errors = self.engine.total_errors
         minutes = elapsed / 60.0
         speed = round(typed / minutes) if minutes > 0 and typed > 0 else 0
+        wpm = round((typed / 5.0) / minutes) if minutes > 0 and typed > 0 else 0
         attempts = typed + errors
         accuracy = (typed / attempts * 100.0) if attempts > 0 else None
         return {
@@ -414,12 +502,14 @@ class RytmografWindow(Gtk.ApplicationWindow):
             "typed": typed,
             "errors": errors,
             "speed": speed,
+            "wpm": wpm,
             "accuracy": accuracy,
         }
 
     def _update_live_metrics(self):
         m = self._compute_metrics()
         self.speed_label.set_text(str(m["speed"]))
+        self.wpm_label.set_text(str(m["wpm"]))
         if m["accuracy"] is None:
             self.accuracy_label.set_text("—")
         else:
@@ -427,6 +517,9 @@ class RytmografWindow(Gtk.ApplicationWindow):
         self.time_label.set_text(self._format_time(m["elapsed"]))
         self.errors_label.set_text(str(m["errors"]))
 
+        total = len(self.engine.text)
+        self.progress_bar.set_fraction(m["typed"] / total if total > 0 else 0.0)        
+        
     @staticmethod
     def _format_time(seconds: float) -> str:
         total = int(seconds)
@@ -474,3 +567,6 @@ class RytmografWindow(Gtk.ApplicationWindow):
         if self.engine.is_active and self.engine.position < len(self.engine.text):
             iter_cur = self.text_buffer.get_iter_at_offset(self.engine.position)
             self.text_view.scroll_to_iter(iter_cur, 0.0, False, 0.0, 0.5)
+
+
+
