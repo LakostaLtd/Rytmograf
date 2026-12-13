@@ -50,6 +50,7 @@ class RytmografWindow(Gtk.ApplicationWindow):
         self._install_key_controller()
         self._load_random_exercise()
         self._update_live_metrics()
+        self._update_today_duration()
 
         self.connect("close-request", self._on_close_request)
 
@@ -158,6 +159,7 @@ class RytmografWindow(Gtk.ApplicationWindow):
         self.accuracy_label = self._make_metric(live_panel, "Точность")
         self.time_label = self._make_metric(live_panel, "Время")
         self.errors_label = self._make_metric(live_panel, "Ошибки")
+        self.today_label = self._make_metric(live_panel, "Сегодня")
 
         self.record_badge = Gtk.Label(label="★ Новый рекорд")
         self.record_badge.add_css_class("record-badge")
@@ -389,6 +391,7 @@ class RytmografWindow(Gtk.ApplicationWindow):
         self.start_button.set_label("Начать")
         self._render_text()
         self._update_live_metrics()
+        self._update_today_duration()
 
     def _hide_record_badge(self):
         self.record_badge.set_visible(False)
@@ -520,6 +523,11 @@ class RytmografWindow(Gtk.ApplicationWindow):
         total = len(self.engine.text)
         self.progress_bar.set_fraction(m["typed"] / total if total > 0 else 0.0)        
         
+    def _update_today_duration(self):
+        seconds = self.history.get_today_duration()
+        total = int(seconds)
+        self.today_label.set_text(f"{total // 60:02d}:{total % 60:02d}")
+
     @staticmethod
     def _format_time(seconds: float) -> str:
         total = int(seconds)

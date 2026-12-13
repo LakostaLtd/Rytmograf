@@ -108,5 +108,14 @@ class HistoryDB:
         row = cur.fetchone()
         return dict(row) if row else None
 
+    def get_today_duration(self):
+        today = datetime.now().date().isoformat()
+        cur = self.conn.execute(
+            "SELECT COALESCE(SUM(duration), 0) FROM results WHERE date LIKE ?",
+            (today + "%",),
+        )
+        row = cur.fetchone()
+        return float(row[0]) if row else 0.0
+
     def close(self):
         self.conn.close()
