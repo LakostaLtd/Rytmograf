@@ -10,7 +10,6 @@ class HistoryDialog(Gtk.Dialog):
         self.set_title("История тренировок")
         self.set_default_size(640, 520)
         self.history_db = history_db
-        self.exercises = exercises
 
         box = self.get_content_area()
         box.set_spacing(8)
@@ -18,15 +17,6 @@ class HistoryDialog(Gtk.Dialog):
         box.set_margin_bottom(12)
         box.set_margin_start(12)
         box.set_margin_end(12)
-
-        filter_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        filter_label = Gtk.Label(label="Упражнение:")
-        self.filter_dropdown = Gtk.DropDown()
-        self.filter_dropdown.set_hexpand(True)
-        self.filter_dropdown.connect("notify::selected", self._on_filter_changed)
-        filter_row.append(filter_label)
-        filter_row.append(self.filter_dropdown)
-        box.append(filter_row)
 
         self.list_box = Gtk.ListBox()
         self.list_box.set_selection_mode(Gtk.SelectionMode.NONE)
@@ -46,35 +36,16 @@ class HistoryDialog(Gtk.Dialog):
         buttons_row.append(close_button)
         box.append(buttons_row)
 
-        self._populate_filter()
         self._reload()
-
-    def _populate_filter(self):
-        labels = Gtk.StringList()
-        labels.append("Все упражнения")
-        for ex in self.exercises:
-            labels.append(ex.title)
-        self.filter_dropdown.set_model(labels)
-        self.filter_dropdown.set_selected(0)
-
-    def _on_filter_changed(self, dropdown, _pspec):
-        self._reload()
-
-    def _current_exercise_id(self):
-        idx = self.filter_dropdown.get_selected()
-        if idx <= 0:
-            return None
-        return self.exercises[idx - 1].id
 
     def _reload(self):
-        # Удалить все строки
         child = self.list_box.get_first_child()
         while child is not None:
             next_child = child.get_next_sibling()
             self.list_box.remove(child)
             child = next_child
 
-        results = self.history_db.get_results(exercise_id=self._current_exercise_id(), limit=50)
+        results = self.history_db.get_results(limit=50)
         if not results:
             empty = Gtk.Label(label="Пока нет завершённых тренировок.")
             empty.add_css_class("dim-label")
@@ -90,19 +61,16 @@ class HistoryDialog(Gtk.Dialog):
             row.set_margin_start(12)
             row.set_margin_end(12)
 
-            title = Gtk.Label(label=r["exercise_title"])
-            title.set_hexpand(True)
-            title.set_halign(Gtk.Align.START)
-
             speed = Gtk.Label(label=f'{r["speed"]} симв./мин')
             speed.add_css_class("accent")
+            speed.set_hexpand(True)
+            speed.set_halign(Gtk.Align.START)
 
             accuracy = Gtk.Label(label=f'{r["accuracy"]:.1f}%')
 
             date = Gtk.Label(label=r["date"][:16].replace("T", " "))
             date.add_css_class("dim-label")
 
-            row.append(title)
             row.append(speed)
             row.append(accuracy)
             row.append(date)

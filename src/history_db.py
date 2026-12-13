@@ -97,5 +97,16 @@ class HistoryDB:
         row = cur.fetchone()
         return dict(row) if row else None
 
+    def get_global_best(self):
+        cur = self.conn.execute(
+            """
+            SELECT speed, accuracy FROM results
+            ORDER BY speed DESC, accuracy DESC
+            LIMIT 1
+            """
+        )
+        row = cur.fetchone()
+        return dict(row) if row else None
+
     def close(self):
         self.conn.close()

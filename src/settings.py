@@ -27,14 +27,6 @@ class Settings:
         self._settings.set_boolean("case-sensitive", value)
 
     @property
-    def last_exercise(self) -> str:
-        return self._settings.get_string("last-exercise")
-
-    @last_exercise.setter
-    def last_exercise(self, value: str):
-        self._settings.set_string("last-exercise", value)
-
-    @property
     def window_width(self) -> int:
         return self._settings.get_int("window-width")
 

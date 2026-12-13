@@ -1,4 +1,5 @@
 import os
+import random
 import sys
 import time
 
@@ -34,6 +35,7 @@ class RytmografWindow(Gtk.ApplicationWindow):
         self.history = HistoryDB()
         self.engine = TypingEngine()
         self.exercises = scan()
+        self.current_exercise = None
 
         self.training_start_time = None
         self.training_duration = 0.0
@@ -44,8 +46,8 @@ class RytmografWindow(Gtk.ApplicationWindow):
 
         self._build_ui()
         self._apply_settings()
-        self._populate_exercises()
         self._install_key_controller()
+        self._load_random_exercise()
         self._update_live_metrics()
 
         self.connect("close-request", self._on_close_request)
@@ -129,16 +131,9 @@ class RytmografWindow(Gtk.ApplicationWindow):
         box.append(header)
 
         options_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        options_label = Gtk.Label(label="Упражнение:")
-        self.exercise_dropdown = Gtk.DropDown()
-        self.exercise_dropdown.set_hexpand(True)
-        self.exercise_dropdown.connect("notify::selected", self._on_exercise_selected)
         self.case_checkbox = Gtk.CheckButton(label="Учитывать регистр")
-        options_row.append(options_label)
-        options_row.append(self.exercise_dropdown)
         options_row.append(self.case_checkbox)
 
-        # Кнопки размера шрифта
         font_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
         self.decrease_font_button = Gtk.Button(label="A−")
         self.decrease_font_button.add_css_class("font-button")
@@ -199,12 +194,15 @@ class RytmografWindow(Gtk.ApplicationWindow):
         self.start_button.connect("clicked", self._on_start_clicked)
         self.reset_button = Gtk.Button(label="Сбросить")
         self.reset_button.connect("clicked", self._on_reset_clicked)
+        self.another_button = Gtk.Button(label="Другой текст")
+        self.another_button.connect("clicked", self._on_another_clicked)
         self.history_button = Gtk.Button(label="История")
         self.history_button.connect("clicked", self._on_history_clicked)
         self.chart_button = Gtk.Button(label="График")
         self.chart_button.connect("clicked", self._on_chart_clicked)
         buttons_row.append(self.start_button)
         buttons_row.append(self.reset_button)
+        buttons_row.append(self.another_button)
         buttons_row.append(self.history_button)
         buttons_row.append(self.chart_button)
         box.append(buttons_row)
@@ -224,53 +222,22 @@ class RytmografWindow(Gtk.ApplicationWindow):
         parent.append(col)
         return value
 
-    # ---------- Упражнения ----------
+    # ---------- Тексты ----------
 
-    def _populate_exercises(self):
-        labels = Gtk.StringList()
-        for ex in self.exercises:
-            labels.append(ex.title)
-        self.exercise_dropdown.set_model(labels)
-
+    def _load_random_exercise(self) -> bool:
         if not self.exercises:
+            self.current_exercise = None
+            self.engine.load("")
             self.text_buffer.set_text("Положите .txt файлы в " + texts_dir())
-            return
+            self._update_live_metrics()
+            return False
 
-        last_id = self.settings.last_exercise
-        idx = 0
-        if last_id:
-            for i, ex in enumerate(self.exercises):
-                if ex.id == last_id:
-                    idx = i
-                    break
-        self.exercise_dropdown.set_selected(idx)
-        self._load_exercise(idx)
-
-    def _on_exercise_selected(self, dropdown, _pspec):
-        idx = dropdown.get_selected()
-        if not (0 <= idx < len(self.exercises)):
-            return
-        if self.engine.is_active:
-            return
-        self.settings.last_exercise = self.exercises[idx].id
-        self._hide_record_badge()
-
-        self._stop_live_timer()
-        self.training_start_time = None
-        self.training_duration = 0.0
-        self._current_run_is_record = False
-        self.start_button.set_sensitive(True)
-        self.start_button.set_label("Начать")
-        self.exercise_dropdown.set_sensitive(True)
-
-        self._load_exercise(idx)
-
-    def _load_exercise(self, idx: int):
-        ex = self.exercises[idx]
-        self.engine.load(ex.text)
+        self.current_exercise = random.choice(self.exercises)
+        self.engine.load(self.current_exercise.text)
         self.text_buffer.set_text(self.engine.text)
         self._render_text()
         self._update_live_metrics()
+        return True
 
     # ---------- Обработка клавиш ----------
 
@@ -322,9 +289,7 @@ class RytmografWindow(Gtk.ApplicationWindow):
 
     # ---------- Тренировка ----------
 
-    def _on_start_clicked(self, _button):
-        if not self.exercises:
-            return
+    def _start_current(self):
         self._hide_record_badge()
         self._current_run_is_record = False
         self.engine.start()
@@ -332,13 +297,20 @@ class RytmografWindow(Gtk.ApplicationWindow):
         self.training_duration = 0.0
         self.start_button.set_sensitive(False)
         self.start_button.set_label("Печать…")
-        self.exercise_dropdown.set_sensitive(False)
         self._render_text()
         self._update_live_metrics()
         self.text_view.grab_focus()
 
+    def _on_start_clicked(self, _button):
+        if not self.exercises:
+            return
+        if not self.engine.is_active and self.engine.position > 0:
+            # Тренировка была завершена — берём новый случайный текст и стартуем
+            if not self._load_random_exercise():
+                return
+        self._start_current()
+
     def _on_reset_clicked(self, _button):
-        self.engine.reset()
         self._stop_live_timer()
         self.training_start_time = None
         self.training_duration = 0.0
@@ -346,22 +318,30 @@ class RytmografWindow(Gtk.ApplicationWindow):
         self._hide_record_badge()
         self.start_button.set_sensitive(True)
         self.start_button.set_label("Начать")
-        self.exercise_dropdown.set_sensitive(True)
-        self._render_text()
-        self._update_live_metrics()
+        self._load_random_exercise()
+
+    def _on_another_clicked(self, _button):
+        if self.engine.is_active:
+            return
+        self._stop_live_timer()
+        self.training_start_time = None
+        self.training_duration = 0.0
+        self._current_run_is_record = False
+        self._hide_record_badge()
+        self.start_button.set_sensitive(True)
+        self.start_button.set_label("Начать")
+        self._load_random_exercise()
 
     def _finish_training(self):
         if self.training_start_time is not None:
             self.training_duration = time.monotonic() - self.training_start_time
         self._stop_live_timer()
 
-        idx = self.exercise_dropdown.get_selected()
-        if 0 <= idx < len(self.exercises):
-            ex = self.exercises[idx]
+        if self.current_exercise is not None:
             metrics = self._compute_metrics()
             accuracy = metrics["accuracy"] if metrics["accuracy"] is not None else 0.0
 
-            best = self.history.get_best(ex.id)
+            best = self.history.get_global_best()
             if best is None:
                 self._current_run_is_record = True
             else:
@@ -376,8 +356,8 @@ class RytmografWindow(Gtk.ApplicationWindow):
                 )
 
             self.history.add_result(
-                exercise_id=ex.id,
-                exercise_title=ex.title,
+                exercise_id=self.current_exercise.id,
+                exercise_title=self.current_exercise.title,
                 speed=metrics["speed"],
                 accuracy=accuracy,
                 duration=metrics["elapsed"],
@@ -389,7 +369,6 @@ class RytmografWindow(Gtk.ApplicationWindow):
 
         self.start_button.set_sensitive(True)
         self.start_button.set_label("Начать")
-        self.exercise_dropdown.set_sensitive(True)
         self._render_text()
         self._update_live_metrics()
 
