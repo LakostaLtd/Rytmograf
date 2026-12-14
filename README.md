@@ -100,3 +100,4 @@ rytmograf/
 ## Лицензия
 
 MIT License
+
