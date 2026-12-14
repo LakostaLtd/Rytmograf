@@ -44,6 +44,7 @@ class RytmografWindow(Gtk.ApplicationWindow):
         self._last_key_time = 0.0
         self._current_run_is_record = False
         self.speed_history = []
+        self._last_keypress_time = None
 
         self._build_ui()
         self._apply_settings()
@@ -154,11 +155,11 @@ class RytmografWindow(Gtk.ApplicationWindow):
 
         live_panel = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=24)
         live_panel.add_css_class("live-panel")
-        self.speed_label = self._make_metric(live_panel, "Скорость (симв./мин)")
-        self.wpm_label = self._make_metric(live_panel, "Скорость (слов/мин)")
-        self.accuracy_label = self._make_metric(live_panel, "Точность")
+        self.speed_label = self._make_metric(live_panel, "Скорость (симв./мин)", "metric-cpm")
+        self.wpm_label = self._make_metric(live_panel, "Скорость (слов/мин)", "metric-wpm")
+        self.accuracy_label = self._make_metric(live_panel, "Точность", "metric-accuracy")
         self.time_label = self._make_metric(live_panel, "Время")
-        self.errors_label = self._make_metric(live_panel, "Ошибки")
+        self.errors_label = self._make_metric(live_panel, "Ошибки", "metric-errors")
         self.today_label = self._make_metric(live_panel, "Сегодня")
 
         self.record_badge = Gtk.Label(label="★ Новый рекорд")
@@ -223,13 +224,15 @@ class RytmografWindow(Gtk.ApplicationWindow):
 
         self.set_child(box)
 
-    def _make_metric(self, parent, label_text: str) -> Gtk.Label:
+    def _make_metric(self, parent, label_text: str, value_class: str = None) -> Gtk.Label:
         col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         caption = Gtk.Label(label=label_text)
         caption.add_css_class("dim-label")
         caption.set_halign(Gtk.Align.START)
         value = Gtk.Label(label="—")
         value.add_css_class("title-4")
+        if value_class:
+            value.add_css_class(value_class)
         value.set_halign(Gtk.Align.START)
         col.append(caption)
         col.append(value)
@@ -270,6 +273,8 @@ class RytmografWindow(Gtk.ApplicationWindow):
                     | Gdk.ModifierType.SUPER_MASK):
             return False
 
+        self._last_keypress_time = time.monotonic()
+
         now = time.monotonic()
         if keycode == self._last_keycode and (now - self._last_key_time) < 0.03:
             self._last_key_time = now
@@ -307,6 +312,7 @@ class RytmografWindow(Gtk.ApplicationWindow):
         self._hide_record_badge()
         self._current_run_is_record = False
         self.speed_history = []
+        self._last_keypress_time = None
         self.speed_chart.queue_draw()
         self.engine.start()
         self.training_start_time = None
@@ -332,6 +338,7 @@ class RytmografWindow(Gtk.ApplicationWindow):
         self.training_duration = 0.0
         self._current_run_is_record = False
         self.speed_history = []
+        self._last_keypress_time = None
         self.speed_chart.queue_draw()
         self._hide_record_badge()
         self.start_button.set_sensitive(True)
@@ -346,6 +353,7 @@ class RytmografWindow(Gtk.ApplicationWindow):
         self.training_duration = 0.0
         self._current_run_is_record = False
         self.speed_history = []
+        self._last_keypress_time = None
         self.speed_chart.queue_draw()
         self._hide_record_badge()
         self.start_button.set_sensitive(True)
@@ -445,8 +453,27 @@ class RytmografWindow(Gtk.ApplicationWindow):
         plot_w = width - margin_left - margin_right
         plot_h = height - margin_top - margin_bottom
 
-        times = [t for t, _ in self.speed_history]
-        speeds = [s for _, s in self.speed_history]
+        # Обрезаем "хвост", где скорость стабильна (разница < 2 симв./мин)
+        if not self.speed_history:
+            return
+
+        # Ищем последний момент, где скорость изменилась значимо (на 5+)
+        # и обрезаем график по нему
+        trimmed = list(self.speed_history)
+        last_change_index = len(trimmed) - 1
+        for i in range(len(trimmed) - 1, 0, -1):
+            if abs(trimmed[i][1] - trimmed[i - 1][1]) >= 5:
+                last_change_index = i
+                break
+
+        # Оставляем данные до последнего изменения (включительно)
+        trimmed = trimmed[:last_change_index + 1]
+
+        if len(trimmed) < 2:
+            trimmed = self.speed_history[:max(2, len(self.speed_history))]
+
+        times = [t for t, _ in trimmed]
+        speeds = [s for _, s in trimmed]
         t_min = times[0]
         t_max = times[-1] if times[-1] > t_min else t_min + 1
         s_max = max(speeds) if max(speeds) > 0 else 10

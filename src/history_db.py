@@ -73,6 +73,12 @@ class HistoryDB:
         cur = self.conn.execute(query, params)
         return [dict(row) for row in cur.fetchall()]
 
+    def get_all_results(self):
+        cur = self.conn.execute(
+            "SELECT * FROM results ORDER BY date ASC"
+        )
+        return [dict(row) for row in cur.fetchall()]
+
     def get_results_since(self, since_iso):
         cur = self.conn.execute(
             "SELECT * FROM results WHERE date >= ? ORDER BY date ASC",

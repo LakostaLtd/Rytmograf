@@ -12,9 +12,8 @@ PERIODS = [
     ("day", "День", 0),
     ("10days", "10 дней", 9),
     ("month", "Месяц", 29),
-    ("year", "Год", 364),
+    ("all", "За всё время", None),
 ]
-
 
 class ChartDialog(Gtk.Dialog):
     def __init__(self, parent, history_db):
@@ -90,16 +89,20 @@ class ChartDialog(Gtk.Dialog):
 
     def _reload(self):
         days = next((d for k, _l, d in PERIODS if k == self.period), 9)
-        start_of_today = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
-        since = (start_of_today - timedelta(days=days)).isoformat(timespec="seconds")
-        raw = self.history_db.get_results_since(since)
 
-        if self.period == "year":
+        if days is None:
+            raw = self.history_db.get_all_results()
+        else:
+            start_of_today = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+            since = (start_of_today - timedelta(days=days)).isoformat(timespec="seconds")
+            raw = self.history_db.get_results_since(since)
+
+        if self.period == "all":
             self.data = self._aggregate_by_week(raw)
         else:
             self.data = raw
 
-        self.area.queue_draw()        
+        self.area.queue_draw()
 
     @staticmethod
     def _aggregate_by_week(items):
@@ -282,7 +285,7 @@ class ChartDialog(Gtk.Dialog):
 
         lines = [date_label]
         if d.get("aggregated"):
-            if self.period == "year":
+            if self.period == "all":
                 lines.append(f"Среднее за неделю · {d['count']}")
             else:
                 lines.append(f"Среднее за день · {d['count']}")

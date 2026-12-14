@@ -71,6 +71,8 @@ button.destructive-action:hover {
 textview {
     background: #22262d;
     color: #5a626b;
+    font-family: "FiraCode Nerd Font", monospace;
+    font-weight: 500; /* Medium */
 }
 
 textview > text {
@@ -148,5 +150,21 @@ progressbar > trough > progress {
     background: #83cdbd;
     border-radius: 4px;
     min-height: 6px;
+}
+
+.live-panel label.metric-cpm {
+    color: #83cdbd;
+}
+
+.live-panel label.metric-wpm {
+    color: #6fb3d9;
+}
+
+.live-panel label.metric-accuracy {
+    color: #9bdaca;
+}
+
+.live-panel label.metric-errors {
+    color: #e47777;
 }
 
