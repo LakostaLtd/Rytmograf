@@ -1,5 +1,10 @@
 # Rytmograf
 
+![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
+![GTK4](https://img.shields.io/badge/GTK-4-blue)
+![Python](https://img.shields.io/badge/Python-3.10%2B-blue)
+![Platform](https://img.shields.io/badge/Platform-Linux-lightgrey)
+
 ![Скриншот Rytmograf](assets/screenshot.png)
 
 Тренажёр набора текста для GTK4 с историей тренировок и графиком прогресса.
