@@ -1,6 +1,6 @@
 # Rytmograf
 
-![Скриншот Rytmograf](docs/screenshot.png)
+![Скриншот Rytmograf](assets/screenshot.png)
 
 Тренажёр набора текста для GTK4 с историей тренировок и графиком прогресса.
 
