@@ -48,8 +48,9 @@ class ChartDialog(Gtk.Dialog):
         )
         acc_legend = Gtk.Label()
         acc_legend.set_markup(
-            '<span foreground="#e0be69">●</span> Точность, %'
+            '<span foreground="#454b52">●</span> Точность, %'
         )
+
         legend.append(speed_legend)
         legend.append(acc_legend)
         box.append(legend)
@@ -242,16 +243,16 @@ class ChartDialog(Gtk.Dialog):
                     cr.line_to(x, y)
             cr.stroke()
 
-        draw_series(y_speed, (0.51, 0.80, 0.74))   # accent #83cdbd
-        draw_series(y_acc, (0.88, 0.75, 0.41))     # record #e0be69
+        draw_series(y_speed, (0.44, 0.70, 0.85))   # голубой #6fb3d9
+        draw_series(y_acc, (0.27, 0.29, 0.32))     # тёмно-серый #454b52
 
         # Точки
         for i, d in enumerate(self.data):
             x = x_for(i)
-            cr.set_source_rgb(0.51, 0.80, 0.74)
+            cr.set_source_rgb(0.44, 0.70, 0.85)
             cr.arc(x, y_speed(d["speed"]), 4, 0, 2 * math.pi)
             cr.fill()
-            cr.set_source_rgb(0.88, 0.75, 0.41)
+            cr.set_source_rgb(0.27, 0.29, 0.32)
             cr.arc(x, y_acc(d["accuracy"]), 4, 0, 2 * math.pi)
             cr.fill()
 

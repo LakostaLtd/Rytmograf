@@ -204,20 +204,17 @@ class RytmografWindow(Gtk.ApplicationWindow):
         box.append(self.speed_chart)
 
         buttons_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
-        self.start_button = Gtk.Button(label="Начать")
-        self.start_button.add_css_class("suggested-action")
-        self.start_button.connect("clicked", self._on_start_clicked)
+        self.continue_button = Gtk.Button(label="Продолжить")
+        self.continue_button.add_css_class("suggested-action")
+        self.continue_button.connect("clicked", self._on_continue_clicked)
         self.reset_button = Gtk.Button(label="Сбросить")
         self.reset_button.connect("clicked", self._on_reset_clicked)
-        self.another_button = Gtk.Button(label="Другой текст")
-        self.another_button.connect("clicked", self._on_another_clicked)
         self.history_button = Gtk.Button(label="История")
         self.history_button.connect("clicked", self._on_history_clicked)
         self.chart_button = Gtk.Button(label="График")
         self.chart_button.connect("clicked", self._on_chart_clicked)
-        buttons_row.append(self.start_button)
+        buttons_row.append(self.continue_button)
         buttons_row.append(self.reset_button)
-        buttons_row.append(self.another_button)
         buttons_row.append(self.history_button)
         buttons_row.append(self.chart_button)
         box.append(buttons_row)
@@ -251,9 +248,12 @@ class RytmografWindow(Gtk.ApplicationWindow):
 
         self.current_exercise = random.choice(self.exercises)
         self.engine.load(self.current_exercise.text)
+        self.engine.start()
         self.text_buffer.set_text(self.engine.text)
         self._render_text()
         self._update_live_metrics()
+        self.continue_button.set_sensitive(False)
+        self.text_view.grab_focus()
         return True
 
     # ---------- Обработка клавиш ----------
@@ -307,45 +307,8 @@ class RytmografWindow(Gtk.ApplicationWindow):
         return True
 
     # ---------- Тренировка ----------
-
-    def _start_current(self):
-        self._hide_record_badge()
-        self._current_run_is_record = False
-        self.speed_history = []
-        self._last_keypress_time = None
-        self.speed_chart.queue_draw()
-        self.engine.start()
-        self.training_start_time = None
-        self.training_duration = 0.0
-        self.start_button.set_sensitive(False)
-        self.start_button.set_label("Печать…")
-        self._render_text()
-        self._update_live_metrics()
-        self.text_view.grab_focus()
-
-    def _on_start_clicked(self, _button):
-        if not self.exercises:
-            return
-        if not self.engine.is_active and self.engine.position > 0:
-            # Тренировка была завершена — берём новый случайный текст и стартуем
-            if not self._load_random_exercise():
-                return
-        self._start_current()
-
-    def _on_reset_clicked(self, _button):
-        self._stop_live_timer()
-        self.training_start_time = None
-        self.training_duration = 0.0
-        self._current_run_is_record = False
-        self.speed_history = []
-        self._last_keypress_time = None
-        self.speed_chart.queue_draw()
-        self._hide_record_badge()
-        self.start_button.set_sensitive(True)
-        self.start_button.set_label("Начать")
-        self._load_random_exercise()
-
-    def _on_another_clicked(self, _button):
+    
+    def _on_continue_clicked(self, _button):
         if self.engine.is_active:
             return
         self._stop_live_timer()
@@ -356,10 +319,27 @@ class RytmografWindow(Gtk.ApplicationWindow):
         self._last_keypress_time = None
         self.speed_chart.queue_draw()
         self._hide_record_badge()
-        self.start_button.set_sensitive(True)
-        self.start_button.set_label("Начать")
         self._load_random_exercise()
 
+    def _on_reset_clicked(self, _button):
+        self._stop_live_timer()
+        self.training_start_time = None
+        self.training_duration = 0.0
+        self._current_run_is_record = False
+        self.speed_history = []
+        self._last_keypress_time = None
+        self.speed_chart.queue_draw()
+        self._hide_record_badge()
+
+        if self.current_exercise is not None:
+            self.engine.load(self.current_exercise.text)
+            self.engine.start()
+            self.text_buffer.set_text(self.engine.text)
+            self._render_text()
+            self._update_live_metrics()
+            self.continue_button.set_sensitive(False)
+            self.text_view.grab_focus()
+    
     def _finish_training(self):
         if self.training_start_time is not None:
             self.training_duration = time.monotonic() - self.training_start_time
@@ -395,8 +375,7 @@ class RytmografWindow(Gtk.ApplicationWindow):
         if self._current_run_is_record:
             self.record_badge.set_visible(True)
 
-        self.start_button.set_sensitive(True)
-        self.start_button.set_label("Начать")
+        self.continue_button.set_sensitive(True)
         self._render_text()
         self._update_live_metrics()
         self._update_today_duration()

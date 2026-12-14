@@ -17,7 +17,7 @@ class RytmografApplication(Gtk.Application):
     def do_startup(self):
         Gtk.Application.do_startup(self)
         settings = Gtk.Settings.get_default()
-        settings.set_property("gtk-application-prefer-dark-theme", True)
+        settings.set_property("gtk-interface-color-scheme", Gtk.InterfaceColorScheme.DARK)
 
         css_path = os.path.join(
             os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
