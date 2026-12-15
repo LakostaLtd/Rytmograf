@@ -151,6 +151,11 @@ class RytmografWindow(Gtk.ApplicationWindow):
         font_box.append(self.increase_font_button)
         options_row.append(font_box)
 
+        self.done_label = Gtk.Label(label="Готово")
+        self.done_label.add_css_class("done-label")
+        self.done_label.set_visible(False)
+        options_row.append(self.done_label)
+
         box.append(options_row)
 
         live_panel = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=24)
@@ -276,6 +281,8 @@ class RytmografWindow(Gtk.ApplicationWindow):
         self._render_text()
         self._update_live_metrics()
         self.continue_button.set_sensitive(False)
+        self.continue_button.remove_css_class("suggested-action")
+        self.done_label.set_visible(False)
         self.text_view.grab_focus()
         return True
 
@@ -362,6 +369,8 @@ class RytmografWindow(Gtk.ApplicationWindow):
             self._render_text()
             self._update_live_metrics()
             self.continue_button.set_sensitive(False)
+            self.continue_button.remove_css_class("suggested-action")
+            self.done_label.set_visible(False)
             self.text_view.grab_focus()
 
     def _on_change_clicked(self, _button):
@@ -411,6 +420,8 @@ class RytmografWindow(Gtk.ApplicationWindow):
             self.record_badge.set_visible(True)
 
         self.continue_button.set_sensitive(True)
+        self.continue_button.add_css_class("suggested-action")
+        self.done_label.set_visible(True)
         self._render_text()
         self._update_live_metrics()
         self._update_today_duration()
