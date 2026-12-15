@@ -182,12 +182,8 @@ class RytmografWindow(Gtk.ApplicationWindow):
         self.text_buffer = self.text_view.get_buffer()
 
         self.tag_correct = self.text_buffer.create_tag("correct", foreground="#e8ecef")
-        self.tag_error = self.text_buffer.create_tag(
-            "error", foreground="#e47777"
-        )
-        self.tag_corrected = self.text_buffer.create_tag(
-            "corrected", foreground="#e0be69"
-        )
+        self.tag_error = self.text_buffer.create_tag("error", foreground="#e47777")
+        self.tag_corrected = self.text_buffer.create_tag("corrected", foreground="#e0be69")
         self.tag_current = self.text_buffer.create_tag(
             "current", underline=Pango.Underline.SINGLE
         )
@@ -203,18 +199,25 @@ class RytmografWindow(Gtk.ApplicationWindow):
         self.speed_chart.set_draw_func(self._draw_speed_chart)
         box.append(self.speed_chart)
 
-        buttons_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
-        self.continue_button = Gtk.Button(label="Продолжить")
-        self.continue_button.add_css_class("suggested-action")
-        self.continue_button.connect("clicked", self._on_continue_clicked)
-        self.reset_button = Gtk.Button(label="Сбросить")
-        self.reset_button.connect("clicked", self._on_reset_clicked)
-        self.history_button = Gtk.Button(label="История")
-        self.history_button.connect("clicked", self._on_history_clicked)
-        self.chart_button = Gtk.Button(label="График")
-        self.chart_button.connect("clicked", self._on_chart_clicked)
+        buttons_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        self.continue_button = self._make_icon_button(
+            "continue.svg", "Продолжить (новый текст)", self._on_continue_clicked
+        )
+        self.reset_button = self._make_icon_button(
+            "reset.svg", "Сбросить текущий текст", self._on_reset_clicked
+        )
+        self.change_button = self._make_icon_button(
+            "change.svg", "Сменить текст", self._on_change_clicked
+        )
+        self.history_button = self._make_icon_button(
+            "history.svg", "История тренировок", self._on_history_clicked
+        )
+        self.chart_button = self._make_icon_button(
+            "chart.svg", "График прогресса", self._on_chart_clicked
+        )
         buttons_row.append(self.continue_button)
         buttons_row.append(self.reset_button)
+        buttons_row.append(self.change_button)
         buttons_row.append(self.history_button)
         buttons_row.append(self.chart_button)
         box.append(buttons_row)
@@ -236,6 +239,25 @@ class RytmografWindow(Gtk.ApplicationWindow):
         parent.append(col)
         return value
 
+    def _make_icon_button(self, icon_name: str, tooltip: str, callback) -> Gtk.Button:
+        button = Gtk.Button()
+        button.add_css_class("flat-icon-button")
+        button.set_tooltip_text(tooltip)
+        button.set_size_request(36, 36)
+
+        icons_dir = os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            "data",
+            "icons",
+        )
+        icon_path = os.path.join(icons_dir, icon_name)
+
+        image = Gtk.Image.new_from_file(icon_path)
+        image.set_pixel_size(20)
+        button.set_child(image)
+        button.connect("clicked", callback)
+        return button
+
     # ---------- Тексты ----------
 
     def _load_random_exercise(self) -> bool:
@@ -249,6 +271,7 @@ class RytmografWindow(Gtk.ApplicationWindow):
         self.current_exercise = random.choice(self.exercises)
         self.engine.load(self.current_exercise.text)
         self.engine.start()
+        self.text_buffer.set_text("")
         self.text_buffer.set_text(self.engine.text)
         self._render_text()
         self._update_live_metrics()
@@ -307,7 +330,7 @@ class RytmografWindow(Gtk.ApplicationWindow):
         return True
 
     # ---------- Тренировка ----------
-    
+
     def _on_continue_clicked(self, _button):
         if self.engine.is_active:
             return
@@ -334,12 +357,24 @@ class RytmografWindow(Gtk.ApplicationWindow):
         if self.current_exercise is not None:
             self.engine.load(self.current_exercise.text)
             self.engine.start()
+            self.text_buffer.set_text("")
             self.text_buffer.set_text(self.engine.text)
             self._render_text()
             self._update_live_metrics()
             self.continue_button.set_sensitive(False)
             self.text_view.grab_focus()
-    
+
+    def _on_change_clicked(self, _button):
+        self._stop_live_timer()
+        self.training_start_time = None
+        self.training_duration = 0.0
+        self._current_run_is_record = False
+        self.speed_history = []
+        self._last_keypress_time = None
+        self.speed_chart.queue_draw()
+        self._hide_record_badge()
+        self._load_random_exercise()
+
     def _finish_training(self):
         if self.training_start_time is not None:
             self.training_duration = time.monotonic() - self.training_start_time
@@ -413,83 +448,6 @@ class RytmografWindow(Gtk.ApplicationWindow):
         self.speed_history.append((elapsed, speed))
         self.speed_chart.queue_draw()
 
-    def _draw_speed_chart(self, area, cr, width, height):
-        cr.set_source_rgb(0.137, 0.153, 0.184)
-        cr.paint()
-
-        if len(self.speed_history) < 2:
-            cr.set_source_rgb(0.61, 0.65, 0.67)
-            cr.select_font_face("sans", 0, 0)
-            cr.set_font_size(11)
-            cr.move_to(8, height / 2 + 4)
-            cr.show_text("График скорости появится во время набора")
-            return
-
-        margin_left = 36
-        margin_right = 6
-        margin_top = 6
-        margin_bottom = 10
-        plot_w = width - margin_left - margin_right
-        plot_h = height - margin_top - margin_bottom
-
-        # Обрезаем "хвост", где скорость стабильна (разница < 2 симв./мин)
-        if not self.speed_history:
-            return
-
-        # Ищем последний момент, где скорость изменилась значимо (на 5+)
-        # и обрезаем график по нему
-        trimmed = list(self.speed_history)
-        last_change_index = len(trimmed) - 1
-        for i in range(len(trimmed) - 1, 0, -1):
-            if abs(trimmed[i][1] - trimmed[i - 1][1]) >= 5:
-                last_change_index = i
-                break
-
-        # Оставляем данные до последнего изменения (включительно)
-        trimmed = trimmed[:last_change_index + 1]
-
-        if len(trimmed) < 2:
-            trimmed = self.speed_history[:max(2, len(self.speed_history))]
-
-        times = [t for t, _ in trimmed]
-        speeds = [s for _, s in trimmed]
-        t_min = times[0]
-        t_max = times[-1] if times[-1] > t_min else t_min + 1
-        s_max = max(speeds) if max(speeds) > 0 else 10
-
-        def x_for(t):
-            return margin_left + ((t - t_min) / (t_max - t_min)) * plot_w
-
-        def y_for(s):
-            return margin_top + plot_h - (s / s_max) * plot_h
-
-        # Сетка
-        cr.set_line_width(1)
-        cr.set_source_rgba(0.20, 0.23, 0.26, 0.6)
-        for i in range(3):
-            y = margin_top + (i / 2) * plot_h
-            cr.move_to(margin_left, y)
-            cr.line_to(margin_left + plot_w, y)
-            cr.stroke()
-
-        # Подпись максимума
-        cr.set_source_rgb(0.61, 0.65, 0.67)
-        cr.set_font_size(9)
-        cr.move_to(4, margin_top + 4)
-        cr.show_text(str(s_max))
-
-        # Линия
-        cr.set_source_rgb(0.51, 0.80, 0.74)
-        cr.set_line_width(2)
-        for i, (t, s) in enumerate(self.speed_history):
-            x = x_for(t)
-            y = y_for(s)
-            if i == 0:
-                cr.move_to(x, y)
-            else:
-                cr.line_to(x, y)
-        cr.stroke()
-
     def _elapsed(self) -> float:
         if self.training_start_time is None:
             return 0.0
@@ -527,8 +485,8 @@ class RytmografWindow(Gtk.ApplicationWindow):
         self.errors_label.set_text(str(m["errors"]))
 
         total = len(self.engine.text)
-        self.progress_bar.set_fraction(m["typed"] / total if total > 0 else 0.0)        
-        
+        self.progress_bar.set_fraction(m["typed"] / total if total > 0 else 0.0)
+
     def _update_today_duration(self):
         seconds = self.history.get_today_duration()
         total = int(seconds)
@@ -542,16 +500,73 @@ class RytmografWindow(Gtk.ApplicationWindow):
     # ---------- Диалоги ----------
 
     def _on_history_clicked(self, _button):
-        if self.engine.is_active:
+        if self.engine.is_active and self.training_start_time is not None:
             return
         dialog = HistoryDialog(self, self.history, self.exercises)
         dialog.present()
 
     def _on_chart_clicked(self, _button):
-        if self.engine.is_active:
+        if self.engine.is_active and self.training_start_time is not None:
             return
         dialog = ChartDialog(self, self.history)
         dialog.present()
+
+    # ---------- Мини-график скорости ----------
+
+    def _draw_speed_chart(self, area, cr, width, height):
+        cr.set_source_rgb(0.137, 0.153, 0.184)
+        cr.paint()
+
+        if len(self.speed_history) < 2:
+            cr.set_source_rgb(0.61, 0.65, 0.67)
+            cr.select_font_face("sans", 0, 0)
+            cr.set_font_size(11)
+            cr.move_to(8, height / 2 + 4)
+            cr.show_text("График скорости появится во время набора")
+            return
+
+        margin_left = 36
+        margin_right = 6
+        margin_top = 6
+        margin_bottom = 10
+        plot_w = width - margin_left - margin_right
+        plot_h = height - margin_top - margin_bottom
+
+        times = [t for t, _ in self.speed_history]
+        speeds = [s for _, s in self.speed_history]
+        t_min = times[0]
+        t_max = times[-1] if times[-1] > t_min else t_min + 1
+        s_max = max(speeds) if max(speeds) > 0 else 10
+
+        def x_for(t):
+            return margin_left + ((t - t_min) / (t_max - t_min)) * plot_w
+
+        def y_for(s):
+            return margin_top + plot_h - (s / s_max) * plot_h
+
+        cr.set_line_width(1)
+        cr.set_source_rgba(0.20, 0.23, 0.26, 0.6)
+        for i in range(3):
+            y = margin_top + (i / 2) * plot_h
+            cr.move_to(margin_left, y)
+            cr.line_to(margin_left + plot_w, y)
+            cr.stroke()
+
+        cr.set_source_rgb(0.61, 0.65, 0.67)
+        cr.set_font_size(9)
+        cr.move_to(4, margin_top + 4)
+        cr.show_text(str(s_max))
+
+        cr.set_source_rgb(0.78, 0.80, 0.82)
+        cr.set_line_width(2)
+        for i, (t, s) in enumerate(self.speed_history):
+            x = x_for(t)
+            y = y_for(s)
+            if i == 0:
+                cr.move_to(x, y)
+            else:
+                cr.line_to(x, y)
+        cr.stroke()
 
     # ---------- Рендер ----------
 
@@ -581,6 +596,3 @@ class RytmografWindow(Gtk.ApplicationWindow):
         if self.engine.is_active and self.engine.position < len(self.engine.text):
             iter_cur = self.text_buffer.get_iter_at_offset(self.engine.position)
             self.text_view.scroll_to_iter(iter_cur, 0.0, False, 0.0, 0.5)
-
-
-

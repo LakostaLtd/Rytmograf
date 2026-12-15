@@ -14,7 +14,7 @@
 - Live-метрики: CPM (симв./мин), WPM (слов/мин), точность (%), время, ошибки, время за сегодня. CPM выделен бирюзовым, WPM — голубым, точность — светло-бирюзовым, ошибки — красным.
 - Индикатор прогресса (полоса под метриками).
 - Мини-график скорости в реальном времени под текстом.
-- Случайный выбор текста из каталога; смена текста по завершении, кнопкой «Сбросить» или «Другой текст».
+- Случайный выбор текста из каталога; смена текста кнопкой «Сменить текст» (всегда) или «Продолжить» (после завершения).
 - Уровни сложности по префиксу имени файла.
 - Учёт регистра (опционально).
 - Размер шрифта A− / A+ (14–36 px), сохраняется.
@@ -27,12 +27,12 @@
 
 ## Требования
 
-Linux, Python 3.10+, GTK 4, PyGObject, pycairo.
+Linux, Python 3.10+, GTK 4, PyGObject, pycairo, librsvg (для SVG-иконок).
 
 **Arch Linux:**
 
 ```bash
-sudo pacman -S python python-gobject python-cairo gtk4
+sudo pacman -S python python-gobject python-cairo gtk4 librsvg
 ```
 
 ## Запуск
@@ -51,7 +51,7 @@ python3 main.py
 ~/.local/share/rytmograf/texts/
 ```
 
-СПустые и битые файлы пропускаются.
+Создаётся автоматически при первом запуске. Формат имени файла:
 
 ## Где хранятся данные
 
@@ -83,9 +83,17 @@ GSETTINGS_SCHEMA_DIR=build/schemas python3 main.py
 rytmograf/
 ├── main.py
 ├── run.sh
+├── assets/
+│   └── screenshot.png
 ├── data/
 │   ├── org.rytmograf.gschema.xml
-│   └── style.css
+│   ├── style.css
+│   └── icons/
+│       ├── change.svg
+│       ├── chart.svg
+│       ├── continue.svg
+│       ├── history.svg
+│       └── reset.svg
 └── src/
     ├── application.py
     ├── window.py
@@ -106,4 +114,3 @@ rytmograf/
 ## Лицензия
 
 MIT License
-

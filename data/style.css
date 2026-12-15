@@ -168,3 +168,20 @@ progressbar > trough > progress {
     color: #e47777;
 }
 
+button.flat-icon-button {
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    padding: 0;
+    min-width: 36px;
+    min-height: 36px;
+}
+
+button.flat-icon-button:hover {
+    background: rgba(255, 255, 255, 0.08);
+}
+
+button.flat-icon-button:active {
+    background: rgba(255, 255, 255, 0.14);
+}
+
