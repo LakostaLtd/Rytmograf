@@ -388,6 +388,7 @@ class RytmografWindow(Gtk.ApplicationWindow):
         if self.training_start_time is not None:
             self.training_duration = time.monotonic() - self.training_start_time
         self._stop_live_timer()
+        self._hide_record_badge()
 
         if self.current_exercise is not None:
             metrics = self._compute_metrics()
@@ -397,16 +398,8 @@ class RytmografWindow(Gtk.ApplicationWindow):
             if best is None:
                 self._current_run_is_record = True
             else:
-                is_speed_record = metrics["speed"] > best["speed"]
-                is_acc_record = accuracy > best["accuracy"]
-                is_equal_speed_better_acc = (
-                    metrics["speed"] == best["speed"]
-                    and accuracy > best["accuracy"]
-                )
-                self._current_run_is_record = (
-                    is_speed_record or is_acc_record or is_equal_speed_better_acc
-                )
-
+                self._current_run_is_record = metrics["speed"] > best["speed"]
+            
             self.history.add_result(
                 exercise_id=self.current_exercise.id,
                 exercise_title=self.current_exercise.title,
