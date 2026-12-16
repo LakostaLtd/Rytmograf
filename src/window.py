@@ -151,7 +151,7 @@ class RytmografWindow(Gtk.ApplicationWindow):
         font_box.append(self.increase_font_button)
         options_row.append(font_box)
 
-        self.done_label = Gtk.Label(label="Готово")
+        self.done_label = Gtk.Label(label="Закончено")
         self.done_label.add_css_class("done-label")
         self.done_label.set_visible(False)
         options_row.append(self.done_label)

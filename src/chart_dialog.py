@@ -8,6 +8,7 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import GLib, Gtk
 
 
+
 PERIODS = [
     ("day", "День", 0),
     ("10days", "10 дней", 9),
@@ -24,6 +25,7 @@ class ChartDialog(Gtk.Dialog):
         self.period = "10days"
         self.hover_x = None
         self.data = []
+        self.show_accuracy = True
 
         box = self.get_content_area()
         box.set_spacing(8)
@@ -44,15 +46,18 @@ class ChartDialog(Gtk.Dialog):
         legend = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
         speed_legend = Gtk.Label()
         speed_legend.set_markup(
-            '<span foreground="#83cdbd">●</span> Скорость, симв./мин'
+            '<span foreground="#6fb3d9">●</span> Скорость, симв./мин'
         )
         acc_legend = Gtk.Label()
         acc_legend.set_markup(
             '<span foreground="#454b52">●</span> Точность, %'
         )
-
+        self.show_accuracy_check = Gtk.CheckButton(label="Точность")
+        self.show_accuracy_check.set_active(True)
+        self.show_accuracy_check.connect("toggled", self._on_accuracy_toggled)
         legend.append(speed_legend)
         legend.append(acc_legend)
+        legend.append(self.show_accuracy_check)
         box.append(legend)
 
         self.area = Gtk.DrawingArea()
@@ -140,6 +145,10 @@ class ChartDialog(Gtk.Dialog):
 
     def _on_leave(self, _controller):
         self.hover_x = None
+        self.area.queue_draw()
+
+    def _on_accuracy_toggled(self, checkbox):
+        self.show_accuracy = checkbox.get_active()
         self.area.queue_draw()
 
     # ---------- Отрисовка ----------
@@ -244,16 +253,21 @@ class ChartDialog(Gtk.Dialog):
             cr.stroke()
 
         draw_series(y_speed, (0.44, 0.70, 0.85))   # голубой #6fb3d9
-        draw_series(y_acc, (0.27, 0.29, 0.32))     # тёмно-серый #454b52
+        if self.show_accuracy:
+            draw_series(y_acc, (0.27, 0.29, 0.32))     # тёмно-серый #454b52
 
         # Точки
+        if self.show_accuracy:
+            for i, d in enumerate(self.data):
+                x = x_for(i)
+                cr.set_source_rgb(0.27, 0.29, 0.32)
+                cr.arc(x, y_acc(d["accuracy"]), 4, 0, 2 * math.pi)
+                cr.fill()
+
         for i, d in enumerate(self.data):
             x = x_for(i)
             cr.set_source_rgb(0.44, 0.70, 0.85)
             cr.arc(x, y_speed(d["speed"]), 4, 0, 2 * math.pi)
-            cr.fill()
-            cr.set_source_rgb(0.27, 0.29, 0.32)
-            cr.arc(x, y_acc(d["accuracy"]), 4, 0, 2 * math.pi)
             cr.fill()
 
         # Tooltip
