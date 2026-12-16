@@ -52,7 +52,7 @@ class ChartDialog(Gtk.Dialog):
         acc_legend.set_markup(
             '<span foreground="#454b52">●</span> Точность, %'
         )
-        self.show_accuracy_check = Gtk.CheckButton(label="Точность")
+        self.show_accuracy_check = Gtk.CheckButton(label="Показывать точность")
         self.show_accuracy_check.set_active(True)
         self.show_accuracy_check.connect("toggled", self._on_accuracy_toggled)
         legend.append(speed_legend)

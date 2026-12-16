@@ -600,3 +600,4 @@ class RytmografWindow(Gtk.ApplicationWindow):
         if self.engine.is_active and self.engine.position < len(self.engine.text):
             iter_cur = self.text_buffer.get_iter_at_offset(self.engine.position)
             self.text_view.scroll_to_iter(iter_cur, 0.0, False, 0.0, 0.5)
+
