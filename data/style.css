@@ -187,14 +187,14 @@ button.flat-icon-button:active {
 }
 
 label.done-label {
-    color: #e69a4a;
+    color: #9bcf7a;
     font-weight: 700;
     font-size: 14px;
     letter-spacing: 0.5px;
     padding: 4px 12px;
     border-radius: 999px;
-    background: rgba(230, 154, 74, 0.15);
-    border: 1px solid rgba(230, 154, 74, 0.45);
+    background: rgba(155, 207, 122, 0.15);
+    border: 1px solid rgba(155, 207, 122, 0.45);
 }
 
 button.flat-icon-button.suggested-action {

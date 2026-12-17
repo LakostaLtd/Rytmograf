@@ -256,6 +256,15 @@ class ChartDialog(Gtk.Dialog):
         if self.show_accuracy:
             draw_series(y_acc, (0.27, 0.29, 0.32))     # тёмно-серый #454b52
 
+        # Горизонтальная линия по максимуму скорости
+        max_speed_value = max(speeds)
+        max_speed_y = y_speed(max_speed_value)
+        cr.set_source_rgba(0.89, 0.47, 0.47, 0.7)  # красный #e47777 с прозрачностью
+        cr.set_line_width(1)
+        cr.move_to(margin["left"], max_speed_y)
+        cr.line_to(margin["left"] + plot_w, max_speed_y)
+        cr.stroke()
+
         # Точки
         if self.show_accuracy:
             for i, d in enumerate(self.data):
