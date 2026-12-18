@@ -26,6 +26,7 @@ class ChartDialog(Gtk.Dialog):
         self.hover_x = None
         self.data = []
         self.show_accuracy = True
+        self.show_trend = False
 
         box = self.get_content_area()
         box.set_spacing(8)
@@ -55,9 +56,18 @@ class ChartDialog(Gtk.Dialog):
         self.show_accuracy_check = Gtk.CheckButton(label="Показывать точность")
         self.show_accuracy_check.set_active(True)
         self.show_accuracy_check.connect("toggled", self._on_accuracy_toggled)
+        self.show_trend_check = Gtk.CheckButton(label="Тренд")
+        self.show_trend_check.set_active(False)
+        self.show_trend_check.connect("toggled", self._on_trend_toggled)
+        trend_legend = Gtk.Label()
+        trend_legend.set_markup(
+            '<span foreground="#e0be69">●</span> Тренд скорости'
+        )
         legend.append(speed_legend)
         legend.append(acc_legend)
+        legend.append(trend_legend)
         legend.append(self.show_accuracy_check)
+        legend.append(self.show_trend_check)
         box.append(legend)
 
         self.area = Gtk.DrawingArea()
@@ -108,6 +118,10 @@ class ChartDialog(Gtk.Dialog):
         else:
             self.data = raw
 
+        if self.period == "day":
+            self.show_trend_check.set_sensitive(False)
+        else:
+            self.show_trend_check.set_sensitive(True)
         self.area.queue_draw()
 
     @staticmethod
@@ -149,6 +163,10 @@ class ChartDialog(Gtk.Dialog):
 
     def _on_accuracy_toggled(self, checkbox):
         self.show_accuracy = checkbox.get_active()
+        self.area.queue_draw()
+        
+    def _on_trend_toggled(self, checkbox):
+        self.show_trend = checkbox.get_active()
         self.area.queue_draw()
 
     # ---------- Отрисовка ----------
@@ -264,6 +282,25 @@ class ChartDialog(Gtk.Dialog):
         cr.move_to(margin["left"], max_speed_y)
         cr.line_to(margin["left"] + plot_w, max_speed_y)
         cr.stroke()
+
+        # Линия тренда (скользящее среднее, окно 5) — только для скорости, кроме периода "day"
+        if self.show_trend and self.period != "day" and len(speeds) >= 2:
+            window = min(5, len(speeds))
+            trend_speeds = []
+            for i in range(len(speeds)):
+                start_idx = max(0, i - window + 1)
+                window_slice = speeds[start_idx:i + 1]
+                trend_speeds.append(sum(window_slice) / len(window_slice))
+            cr.set_source_rgb(0.88, 0.75, 0.41)  # золотистый #e0be69
+            cr.set_line_width(2)
+            for i, s in enumerate(trend_speeds):
+                x = x_for(i)
+                y = y_speed(s)
+                if i == 0:
+                    cr.move_to(x, y)
+                else:
+                    cr.line_to(x, y)
+            cr.stroke()
 
         # Точки
         if self.show_accuracy:
