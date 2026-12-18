@@ -36,6 +36,7 @@ class RytmografWindow(Gtk.ApplicationWindow):
         self.engine = TypingEngine()
         self.exercises = scan()
         self.current_exercise = None
+        self.used_exercises = set()
 
         self.training_start_time = None
         self.training_duration = 0.0
@@ -273,7 +274,13 @@ class RytmografWindow(Gtk.ApplicationWindow):
             self._update_live_metrics()
             return False
 
-        self.current_exercise = random.choice(self.exercises)
+        available = [ex for ex in self.exercises if ex.id not in self.used_exercises]
+        if not available:
+            self.used_exercises.clear()
+            available = list(self.exercises)
+
+        self.current_exercise = random.choice(available)
+        self.used_exercises.add(self.current_exercise.id)
         self.engine.load(self.current_exercise.text)
         self.engine.start()
         self.text_buffer.set_text("")
