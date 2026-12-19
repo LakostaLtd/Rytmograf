@@ -193,7 +193,10 @@ class ChartDialog(Gtk.Dialog):
         speeds = [d["speed"] for d in self.data]
         accs = [d["accuracy"] for d in self.data]
 
-        max_speed = max(10, math.ceil(max(speeds) / 20) * 20)
+        global_best = self.history_db.get_global_best()
+        global_max_speed = global_best["speed"] if global_best is not None else 0
+        max_speed = max(10, math.ceil(max(max(speeds), global_max_speed) / 20) * 20)
+
         min_acc = max(0, math.floor(min(accs) / 10) * 10 - 5)
         max_acc = 100
 
@@ -275,8 +278,7 @@ class ChartDialog(Gtk.Dialog):
             draw_series(y_acc, (0.27, 0.29, 0.32))     # тёмно-серый #454b52
 
         # Горизонтальная линия по максимуму скорости
-        max_speed_value = max(speeds)
-        max_speed_y = y_speed(max_speed_value)
+        max_speed_y = y_speed(global_max_speed if global_max_speed > 0 else max(speeds))
         cr.set_source_rgba(0.89, 0.47, 0.47, 0.7)  # красный #e47777 с прозрачностью
         cr.set_line_width(1)
         cr.move_to(margin["left"], max_speed_y)

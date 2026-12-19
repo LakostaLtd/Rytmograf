@@ -1,3 +1,4 @@
+import math
 import os
 import random
 import sys
@@ -46,6 +47,9 @@ class RytmografWindow(Gtk.ApplicationWindow):
         self._current_run_is_record = False
         self.speed_history = []
         self._last_keypress_time = None
+        self._done_fade_timer = None
+        self._confetti_particles = []
+        self._confetti_timer = None
 
         self._build_ui()
         self._apply_settings()
@@ -228,7 +232,17 @@ class RytmografWindow(Gtk.ApplicationWindow):
         buttons_row.append(self.chart_button)
         box.append(buttons_row)
 
-        self.set_child(box)
+        self.overlay = Gtk.Overlay()
+        self.overlay.set_child(box)
+
+        self.confetti_area = Gtk.DrawingArea()
+        self.confetti_area.set_hexpand(True)
+        self.confetti_area.set_vexpand(True)
+        self.confetti_area.set_draw_func(self._draw_confetti)
+        self.confetti_area.set_can_target(False)
+        self.overlay.add_overlay(self.confetti_area)
+
+        self.set_child(self.overlay)
 
     def _make_metric(self, parent, label_text: str, value_class: str = None) -> Gtk.Label:
         col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
@@ -289,7 +303,7 @@ class RytmografWindow(Gtk.ApplicationWindow):
         self._update_live_metrics()
         self.continue_button.set_sensitive(False)
         self.continue_button.remove_css_class("suggested-action")
-        self.done_label.set_visible(False)
+        self._hide_done_label()
         self.text_view.grab_focus()
         return True
 
@@ -377,7 +391,7 @@ class RytmografWindow(Gtk.ApplicationWindow):
             self._update_live_metrics()
             self.continue_button.set_sensitive(False)
             self.continue_button.remove_css_class("suggested-action")
-            self.done_label.set_visible(False)
+            self._hide_done_label()
             self.text_view.grab_focus()
 
     def _on_change_clicked(self, _button):
@@ -406,7 +420,7 @@ class RytmografWindow(Gtk.ApplicationWindow):
                 self._current_run_is_record = True
             else:
                 self._current_run_is_record = metrics["speed"] > best["speed"]
-            
+
             self.history.add_result(
                 exercise_id=self.current_exercise.id,
                 exercise_title=self.current_exercise.title,
@@ -418,16 +432,106 @@ class RytmografWindow(Gtk.ApplicationWindow):
 
         if self._current_run_is_record:
             self.record_badge.set_visible(True)
+            self._start_confetti()
 
         self.continue_button.set_sensitive(True)
         self.continue_button.add_css_class("suggested-action")
-        self.done_label.set_visible(True)
+        self._show_done_label()
         self._render_text()
         self._update_live_metrics()
         self._update_today_duration()
 
     def _hide_record_badge(self):
         self.record_badge.set_visible(False)
+
+    # ---------- Done label fade-in ----------
+
+    def _show_done_label(self):
+        self._stop_done_fade()
+        self.done_label.set_opacity(0.0)
+        self.done_label.set_visible(True)
+        self._done_fade_timer = GLib.timeout_add(20, self._done_fade_tick)
+
+    def _done_fade_tick(self):
+        current = self.done_label.get_opacity()
+        if current >= 1.0:
+            self.done_label.set_opacity(1.0)
+            self._done_fade_timer = None
+            return False
+        self.done_label.set_opacity(min(1.0, current + 0.05))
+        return True
+
+    def _stop_done_fade(self):
+        if self._done_fade_timer is not None:
+            GLib.source_remove(self._done_fade_timer)
+            self._done_fade_timer = None
+
+    def _hide_done_label(self):
+        self._stop_done_fade()
+        self.done_label.set_visible(False)
+        self.done_label.set_opacity(1.0)
+
+    # ---------- Confetti ----------
+
+    def _start_confetti(self):
+        colors = [
+            (0.88, 0.75, 0.41),   # золотистый #e0be69
+            (0.51, 0.80, 0.74),   # бирюзовый #83cdbd
+            (0.44, 0.70, 0.85),   # голубой #6fb3d9
+            (0.90, 0.60, 0.29),   # оранжевый #e69a4a
+            (0.61, 0.81, 0.48),   # зелёный #9bcf7a
+        ]
+        width = self.confetti_area.get_width()
+        if width <= 0:
+            width = self.get_width()
+        self._confetti_particles = []
+        for _ in range(80):
+            self._confetti_particles.append({
+                "x": random.uniform(0, width),
+                "y": random.uniform(-50, 0),
+                "vx": random.uniform(-40, 40),
+                "vy": random.uniform(80, 200),
+                "color": random.choice(colors),
+                "size": random.uniform(4, 8),
+                "shape": random.choice(["circle", "rect"]),
+            })
+        self._stop_confetti_timer()
+        self._confetti_timer = GLib.timeout_add(16, self._confetti_tick)
+
+    def _confetti_tick(self):
+        if not self._confetti_particles:
+            self._confetti_timer = None
+            self.confetti_area.queue_draw()
+            return False
+        height = self.confetti_area.get_height()
+        gravity = 400.0
+        dt = 0.016
+        alive = []
+        for p in self._confetti_particles:
+            p["x"] += p["vx"] * dt
+            p["y"] += p["vy"] * dt
+            p["vy"] += gravity * dt
+            if p["y"] < height + 20:
+                alive.append(p)
+        self._confetti_particles = alive
+        self.confetti_area.queue_draw()
+        return True
+
+    def _stop_confetti_timer(self):
+        if self._confetti_timer is not None:
+            GLib.source_remove(self._confetti_timer)
+            self._confetti_timer = None
+
+    def _draw_confetti(self, area, cr, width, height):
+        for p in self._confetti_particles:
+            cr.set_source_rgb(*p["color"])
+            if p["shape"] == "circle":
+                cr.arc(p["x"], p["y"], p["size"] / 2, 0, 2 * math.pi)
+                cr.fill()
+            else:
+                cr.rectangle(p["x"] - p["size"] / 2, p["y"] - p["size"] / 2,
+                             p["size"], p["size"])
+                cr.fill()
 
     # ---------- Live-метрики ----------
 
@@ -607,4 +711,3 @@ class RytmografWindow(Gtk.ApplicationWindow):
         if self.engine.is_active and self.engine.position < len(self.engine.text):
             iter_cur = self.text_buffer.get_iter_at_offset(self.engine.position)
             self.text_view.scroll_to_iter(iter_cur, 0.0, False, 0.0, 0.5)
-
