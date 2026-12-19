@@ -128,17 +128,30 @@ class RytmografWindow(Gtk.ApplicationWindow):
     # ---------- UI ----------
 
     def _build_ui(self):
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-        box.set_margin_top(16)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        box.set_margin_top(0)
         box.set_margin_bottom(16)
         box.set_margin_start(16)
         box.set_margin_end(16)
 
         header = Gtk.Label(label="Rytmograf")
         header.add_css_class("title-2")
+        header.set_halign(Gtk.Align.CENTER)
+        header.set_margin_top(8)
         box.append(header)
 
         options_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+
+#        logo_path = os.path.join(
+#            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+#            "assets",
+#            "rytmograf.png",
+#        )
+#        header = Gtk.Image.new_from_file(logo_path)
+#        header.set_pixel_size(64)
+#        header.set_valign(Gtk.Align.CENTER)
+#        options_row.append(header)
+
         self.case_checkbox = Gtk.CheckButton(label="Учитывать регистр")
         options_row.append(self.case_checkbox)
 
