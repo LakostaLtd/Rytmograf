@@ -183,7 +183,7 @@ class RytmografWindow(Gtk.ApplicationWindow):
         self.accuracy_label = self._make_metric(live_panel, "Точность", "metric-accuracy")
         self.time_label = self._make_metric(live_panel, "Время")
         self.errors_label = self._make_metric(live_panel, "Ошибки", "metric-errors")
-        self.today_label = self._make_metric(live_panel, "Сегодня")
+        self.today_label = self._make_metric(live_panel, "Сессия")
 
         self.record_badge = Gtk.Label(label="★ Новый рекорд")
         self.record_badge.add_css_class("record-badge")

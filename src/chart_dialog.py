@@ -8,13 +8,13 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import GLib, Gtk
 
 
-
 PERIODS = [
     ("day", "День", 0),
     ("10days", "10 дней", 9),
     ("month", "Месяц", 29),
     ("all", "За всё время", None),
 ]
+
 
 class ChartDialog(Gtk.Dialog):
     def __init__(self, parent, history_db):
@@ -47,11 +47,16 @@ class ChartDialog(Gtk.Dialog):
         legend = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
         speed_legend = Gtk.Label()
         speed_legend.set_markup(
-            '<span foreground="#6fb3d9">●</span> Скорость, симв./мин'
+            '<span foreground="#388e3c">●</span> Скорость, симв./мин'
         )
+
         acc_legend = Gtk.Label()
         acc_legend.set_markup(
             '<span foreground="#454b52">●</span> Точность, %'
+        )
+        trend_legend = Gtk.Label()
+        trend_legend.set_markup(
+            '<span foreground="#e0be69">●</span> Тренд скорости'
         )
         self.show_accuracy_check = Gtk.CheckButton(label="Точность")
         self.show_accuracy_check.set_active(True)
@@ -59,10 +64,6 @@ class ChartDialog(Gtk.Dialog):
         self.show_trend_check = Gtk.CheckButton(label="Тренд")
         self.show_trend_check.set_active(False)
         self.show_trend_check.connect("toggled", self._on_trend_toggled)
-        trend_legend = Gtk.Label()
-        trend_legend.set_markup(
-            '<span foreground="#e0be69">●</span> Тренд скорости'
-        )
         legend.append(speed_legend)
         legend.append(acc_legend)
         legend.append(trend_legend)
@@ -122,6 +123,7 @@ class ChartDialog(Gtk.Dialog):
             self.show_trend_check.set_sensitive(False)
         else:
             self.show_trend_check.set_sensitive(True)
+
         self.area.queue_draw()
 
     @staticmethod
@@ -132,7 +134,6 @@ class ChartDialog(Gtk.Dialog):
                 dt = datetime.fromisoformat(item["date"])
             except ValueError:
                 continue
-            # Понедельник — начало недели (ISO)
             week_start = (dt - timedelta(days=dt.weekday())).replace(
                 hour=0, minute=0, second=0, microsecond=0
             )
@@ -164,7 +165,7 @@ class ChartDialog(Gtk.Dialog):
     def _on_accuracy_toggled(self, checkbox):
         self.show_accuracy = checkbox.get_active()
         self.area.queue_draw()
-        
+
     def _on_trend_toggled(self, checkbox):
         self.show_trend = checkbox.get_active()
         self.area.queue_draw()
@@ -195,8 +196,8 @@ class ChartDialog(Gtk.Dialog):
 
         global_best = self.history_db.get_global_best()
         global_max_speed = global_best["speed"] if global_best is not None else 0
-        max_speed = max(10, math.ceil(max(max(speeds), global_max_speed) / 20) * 20)
 
+        max_speed = max(10, math.ceil(max(max(speeds), global_max_speed) / 20) * 20)
         min_acc = max(0, math.floor(min(accs) / 10) * 10 - 5)
         max_acc = 100
 
@@ -261,9 +262,9 @@ class ChartDialog(Gtk.Dialog):
             cr.show_text(label)
 
         # Линии
-        def draw_series(y_func, color):
+        def draw_series(y_func, color, line_width=2):
             cr.set_source_rgb(*color)
-            cr.set_line_width(2)
+            cr.set_line_width(line_width)
             for i, d in enumerate(self.data):
                 x = x_for(i)
                 y = y_func(d["speed"] if y_func is y_speed else d["accuracy"])
@@ -273,19 +274,19 @@ class ChartDialog(Gtk.Dialog):
                     cr.line_to(x, y)
             cr.stroke()
 
-        draw_series(y_speed, (0.44, 0.70, 0.85))   # голубой #6fb3d9
+        draw_series(y_speed, (0.22, 0.56, 0.24), line_width=2)   # травяной #388e3c
         if self.show_accuracy:
-            draw_series(y_acc, (0.27, 0.29, 0.32))     # тёмно-серый #454b52
+            draw_series(y_acc, (0.27, 0.29, 0.32), line_width=1)     # тёмно-серый #454b52
 
-        # Горизонтальная линия по максимуму скорости
+        # Горизонтальная линия по глобальному максимуму скорости
         max_speed_y = y_speed(global_max_speed if global_max_speed > 0 else max(speeds))
-        cr.set_source_rgba(0.89, 0.47, 0.47, 0.7)  # красный #e47777 с прозрачностью
+        cr.set_source_rgba(0.89, 0.47, 0.47, 0.7)
         cr.set_line_width(1)
         cr.move_to(margin["left"], max_speed_y)
         cr.line_to(margin["left"] + plot_w, max_speed_y)
         cr.stroke()
 
-        # Линия тренда (скользящее среднее, окно 5) — только для скорости, кроме периода "day"
+        # Линия тренда (скользящее среднее, окно 5) — только скорость, кроме "day"
         if self.show_trend and self.period != "day" and len(speeds) >= 2:
             window = min(5, len(speeds))
             trend_speeds = []
@@ -294,7 +295,7 @@ class ChartDialog(Gtk.Dialog):
                 window_slice = speeds[start_idx:i + 1]
                 trend_speeds.append(sum(window_slice) / len(window_slice))
             cr.set_source_rgb(0.88, 0.75, 0.41)  # золотистый #e0be69
-            cr.set_line_width(2)
+            cr.set_line_width(1)
             for i, s in enumerate(trend_speeds):
                 x = x_for(i)
                 y = y_speed(s)
@@ -304,18 +305,18 @@ class ChartDialog(Gtk.Dialog):
                     cr.line_to(x, y)
             cr.stroke()
 
-        # Точки
+        # Точки: сначала точность (нижний слой), затем скорость (верхний)
         if self.show_accuracy:
             for i, d in enumerate(self.data):
                 x = x_for(i)
                 cr.set_source_rgb(0.27, 0.29, 0.32)
-                cr.arc(x, y_acc(d["accuracy"]), 4, 0, 2 * math.pi)
+                cr.arc(x, y_acc(d["accuracy"]), 1, 0, 2 * math.pi)
                 cr.fill()
 
         for i, d in enumerate(self.data):
             x = x_for(i)
-            cr.set_source_rgb(0.44, 0.70, 0.85)
-            cr.arc(x, y_speed(d["speed"]), 4, 0, 2 * math.pi)
+            cr.set_source_rgb(0.22, 0.56, 0.24)
+            cr.arc(x, y_speed(d["speed"]), 1, 0, 2 * math.pi)
             cr.fill()
 
         # Tooltip
@@ -323,7 +324,6 @@ class ChartDialog(Gtk.Dialog):
             self._draw_tooltip(cr, width, height, margin, plot_w, n, x_for, y_speed, y_acc)
 
     def _draw_tooltip(self, cr, width, height, margin, plot_w, n, x_for, y_speed, y_acc):
-        # Найти ближайшую точку
         best_i = min(range(n), key=lambda i: abs(x_for(i) - self.hover_x))
         if abs(x_for(best_i) - self.hover_x) > plot_w / n / 2 + 20:
             return
@@ -331,14 +331,12 @@ class ChartDialog(Gtk.Dialog):
         d = self.data[best_i]
         x = x_for(best_i)
 
-        # Вертикальная линия
         cr.set_source_rgba(1, 1, 1, 0.2)
         cr.set_line_width(1)
         cr.move_to(x, margin["top"])
         cr.line_to(x, margin["top"] + (height - margin["top"] - margin["bottom"]))
         cr.stroke()
 
-        # Подготовка текста
         date_str = d["date"][:10]
         try:
             dt = datetime.fromisoformat(date_str)
@@ -373,7 +371,6 @@ class ChartDialog(Gtk.Dialog):
             bx = x - box_w - 12
         by = margin["top"] + 10
 
-        # Фон
         cr.set_source_rgba(0.10, 0.12, 0.14, 0.95)
         cr.rectangle(bx, by, box_w, box_h)
         cr.fill_preserve()
@@ -381,7 +378,6 @@ class ChartDialog(Gtk.Dialog):
         cr.set_line_width(1)
         cr.stroke()
 
-        # Текст
         cr.set_source_rgb(0.95, 0.96, 0.96)
         for idx, line in enumerate(lines):
             cr.move_to(bx + padding, by + padding + (idx + 1) * line_h - 4)
