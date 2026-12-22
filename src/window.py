@@ -212,12 +212,13 @@ class RytmografWindow(Gtk.ApplicationWindow):
         )
 
         scrolled = Gtk.ScrolledWindow()
-        scrolled.set_vexpand(True)
+        scrolled.set_vexpand(False)
+        scrolled.set_size_request(-1, 340)
         scrolled.set_child(self.text_view)
         box.append(scrolled)
 
         self.speed_chart = Gtk.DrawingArea()
-        self.speed_chart.set_content_height(60)
+        self.speed_chart.set_content_height(120)
         self.speed_chart.set_hexpand(True)
         self.speed_chart.set_draw_func(self._draw_speed_chart)
         box.append(self.speed_chart)
@@ -453,6 +454,7 @@ class RytmografWindow(Gtk.ApplicationWindow):
         self._render_text()
         self._update_live_metrics()
         self._update_today_duration()
+        self.speed_chart.queue_draw()
 
     def _hide_record_badge(self):
         self.record_badge.set_visible(False)
@@ -568,13 +570,14 @@ class RytmografWindow(Gtk.ApplicationWindow):
 
     def _record_speed_snapshot(self):
         elapsed = self._elapsed()
-        if elapsed <= 0:
+        if elapsed < 2.0:
             return
         typed = self.engine.position
+        if typed < 10:
+            return
         minutes = elapsed / 60.0
         speed = round(typed / minutes) if typed > 0 else 0
         self.speed_history.append((elapsed, speed))
-        self.speed_chart.queue_draw()
 
     def _elapsed(self) -> float:
         if self.training_start_time is None:
@@ -653,6 +656,17 @@ class RytmografWindow(Gtk.ApplicationWindow):
             cr.show_text("График скорости появится во время набора")
             return
 
+        # Обрезка хвоста по последнему нажатию клавиши
+        if (self._last_keypress_time is not None
+                and self.training_start_time is not None):
+            last_time = self._last_keypress_time - self.training_start_time
+            cutoff = last_time + 0.5
+            history = [(t, s) for t, s in self.speed_history if t <= cutoff]
+            if len(history) < 2:
+                history = self.speed_history
+        else:
+            history = self.speed_history
+
         margin_left = 36
         margin_right = 6
         margin_top = 6
@@ -660,17 +674,23 @@ class RytmografWindow(Gtk.ApplicationWindow):
         plot_w = width - margin_left - margin_right
         plot_h = height - margin_top - margin_bottom
 
-        times = [t for t, _ in self.speed_history]
-        speeds = [s for _, s in self.speed_history]
+        times = [t for t, _ in history]
+        speeds = [s for _, s in history]
         t_min = times[0]
         t_max = times[-1] if times[-1] > t_min else t_min + 1
-        s_max = max(speeds) if max(speeds) > 0 else 10
+        s_min = min(speeds) if speeds else 0
+        s_max = max(speeds) if speeds else 10
+        s_pad = max(1, (s_max - s_min) * 0.1)
+        s_min -= s_pad
+        s_max += s_pad
+        if s_max <= s_min:
+            s_max = s_min + 1
 
         def x_for(t):
             return margin_left + ((t - t_min) / (t_max - t_min)) * plot_w
 
         def y_for(s):
-            return margin_top + plot_h - (s / s_max) * plot_h
+            return margin_top + plot_h - ((s - s_min) / (s_max - s_min)) * plot_h
 
         cr.set_line_width(1)
         cr.set_source_rgba(0.20, 0.23, 0.26, 0.6)
@@ -685,9 +705,9 @@ class RytmografWindow(Gtk.ApplicationWindow):
         cr.move_to(4, margin_top + 4)
         cr.show_text(str(s_max))
 
-        cr.set_source_rgb(0.78, 0.80, 0.82)
+        cr.set_source_rgb(0.22, 0.56, 0.24)   # травяной #388e3c
         cr.set_line_width(2)
-        for i, (t, s) in enumerate(self.speed_history):
+        for i, (t, s) in enumerate(history):
             x = x_for(t)
             y = y_for(s)
             if i == 0:
