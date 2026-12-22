@@ -205,3 +205,16 @@ button.flat-icon-button.suggested-action {
 button.flat-icon-button.suggested-action:hover {
     background: rgba(230, 154, 74, 0.25);
 }
+
+label.key-rate-high {
+    color: #e47777;
+}
+
+label.key-rate-mid {
+    color: #e0be69;
+}
+
+label.key-rate-low {
+    color: #83cdbd;
+}
+

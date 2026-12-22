@@ -15,6 +15,7 @@ class TypingEngine:
         self.total_errors = 0
         self.is_active = False
         self.states = []
+        self.last_char_event = None
 
     def load(self, new_text: str):
         self.text = new_text
@@ -51,6 +52,7 @@ class TypingEngine:
             else:
                 self.states[self.position] = CharState.CORRECT
             self.position += 1
+            self.last_char_event = (expected, True)
             if self.position >= len(self.text):
                 self.is_active = False
                 return True
@@ -58,6 +60,7 @@ class TypingEngine:
         else:
             self.states[self.position] = CharState.ERROR
             self.total_errors += 1
+            self.last_char_event = (expected, False)
             return False
 
     def get_state(self, index: int) -> CharState:

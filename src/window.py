@@ -12,6 +12,7 @@ from gi.repository import Gdk, GLib, Gtk, Pango
 
 from .chart_dialog import ChartDialog
 from .history_db import HistoryDB
+from .key_stats import KeyStats
 from .history_dialog import HistoryDialog
 from .settings import Settings
 from .text_loader import scan, texts_dir
@@ -34,6 +35,7 @@ class RytmografWindow(Gtk.ApplicationWindow):
 
         self.settings = Settings()
         self.history = HistoryDB()
+        self.key_stats = KeyStats()
         self.engine = TypingEngine()
         self.exercises = scan()
         self.current_exercise = None
@@ -123,6 +125,7 @@ class RytmografWindow(Gtk.ApplicationWindow):
                 self.settings.window_width = width
                 self.settings.window_height = height
         self.history.close()
+        self.key_stats.close()
         return False
 
     # ---------- UI ----------
@@ -239,11 +242,15 @@ class RytmografWindow(Gtk.ApplicationWindow):
         self.chart_button = self._make_icon_button(
             "chart.svg", "График прогресса", self._on_chart_clicked
         )
+        self.key_stats_button = self._make_icon_button(
+            "keyboard.svg", "Тяжёлые клавиши", self._on_key_stats_clicked
+        )
         buttons_row.append(self.continue_button)
         buttons_row.append(self.reset_button)
         buttons_row.append(self.change_button)
         buttons_row.append(self.history_button)
         buttons_row.append(self.chart_button)
+        buttons_row.append(self.key_stats_button)
         box.append(buttons_row)
 
         self.overlay = Gtk.Overlay()
@@ -363,6 +370,14 @@ class RytmografWindow(Gtk.ApplicationWindow):
             self._start_live_timer()
 
         finished = self.engine.process_char(ch, self.case_checkbox.get_active())
+        event = self.engine.last_char_event
+        if event is not None:
+            symbol, ok = event
+            if ok:
+                self.key_stats.record_correct(symbol)
+            else:
+                self.key_stats.record_error(symbol)
+
         if finished:
             self._finish_training()
         else:
@@ -640,6 +655,13 @@ class RytmografWindow(Gtk.ApplicationWindow):
         if self.engine.is_active and self.training_start_time is not None:
             return
         dialog = ChartDialog(self, self.history)
+        dialog.present()
+
+    def _on_key_stats_clicked(self, _button):
+        if self.engine.is_active and self.training_start_time is not None:
+            return
+        from .key_stats_dialog import KeyStatsDialog
+        dialog = KeyStatsDialog(self, self.key_stats)
         dialog.present()
 
     # ---------- Мини-график скорости ----------
