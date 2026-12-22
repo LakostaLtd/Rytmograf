@@ -114,10 +114,7 @@ class ChartDialog(Gtk.Dialog):
             since = (start_of_today - timedelta(days=days)).isoformat(timespec="seconds")
             raw = self.history_db.get_results_since(since)
 
-        if self.period == "all":
-            self.data = self._aggregate_by_week(raw)
-        else:
-            self.data = raw
+        self.data = self._m4_downsample(raw, max_points=800)
 
         if self.period == "day":
             self.show_trend_check.set_sensitive(False)
@@ -153,6 +150,43 @@ class ChartDialog(Gtk.Dialog):
                 "count": b["count"],
             })
         return result
+
+    @staticmethod
+    def _m4_downsample(data, max_points=800):
+        if len(data) <= max_points:
+            return data
+
+        # 4 точки на ведро (first, last, min, max)
+        bucket_count = max(1, max_points // 4)
+        bucket_size = len(data) / bucket_count
+        result = []
+        seen = set()
+
+        for b in range(bucket_count):
+            start = int(b * bucket_size)
+            end = int((b + 1) * bucket_size)
+            if start >= len(data):
+                break
+            if end <= start:
+                continue
+            bucket = data[start:end]
+            if not bucket:
+                continue
+
+            first = bucket[0]
+            last = bucket[-1]
+            min_point = min(bucket, key=lambda d: d["speed"])
+            max_point = max(bucket, key=lambda d: d["speed"])
+
+            for p in (first, last, min_point, max_point):
+                key = p["date"]
+                if key not in seen:
+                    seen.add(key)
+                    result.append(p)
+
+        result.sort(key=lambda d: d["date"])
+        return result
+
 
     def _on_motion(self, _controller, x, y):
         self.hover_x = x

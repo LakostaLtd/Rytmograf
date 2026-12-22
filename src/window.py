@@ -204,7 +204,7 @@ class RytmografWindow(Gtk.ApplicationWindow):
         self.text_view.set_monospace(True)
         self.text_buffer = self.text_view.get_buffer()
 
-        self.tag_correct = self.text_buffer.create_tag("correct", foreground="#e8ecef")
+        self.tag_correct = self.text_buffer.create_tag("correct", foreground="#d1d0c5")
         self.tag_error = self.text_buffer.create_tag("error", foreground="#e47777")
         self.tag_corrected = self.text_buffer.create_tag("corrected", foreground="#e0be69")
         self.tag_current = self.text_buffer.create_tag(
