@@ -339,6 +339,26 @@ class ChartDialog(Gtk.Dialog):
                     cr.line_to(x, y)
             cr.stroke()
 
+        # Ступенчатый график рекорда (running maximum) для "Месяц" и "За всё время"
+        if self.period in ("month", "all") and len(speeds) >= 2:
+            running_max = []
+            current_max = 0
+            for s in speeds:
+                if s > current_max:
+                    current_max = s
+                running_max.append(current_max)
+            cr.set_source_rgb(0.44, 0.70, 0.85)  # голубоватый #6fb3d9
+            cr.set_line_width(1)
+            prev_y = y_speed(running_max[0])
+            cr.move_to(x_for(0), prev_y)
+            for i in range(1, len(running_max)):
+                x = x_for(i)
+                y = y_speed(running_max[i])
+                cr.line_to(x, prev_y)  # горизонтально
+                cr.line_to(x, y)       # вертикально (ступенька)
+                prev_y = y
+            cr.stroke()
+
         # Точки: сначала точность (нижний слой), затем скорость (верхний)
         if self.show_accuracy:
             for i, d in enumerate(self.data):
