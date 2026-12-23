@@ -47,7 +47,7 @@ class ChartDialog(Gtk.Dialog):
         legend = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
         speed_legend = Gtk.Label()
         speed_legend.set_markup(
-            '<span foreground="#388e3c">●</span> Скорость, симв./мин'
+            '<span foreground="#388e3c">●</span> CPM'
         )
 
         acc_legend = Gtk.Label()
@@ -404,7 +404,7 @@ class ChartDialog(Gtk.Dialog):
                 lines.append(f"Среднее за неделю · {d['count']}")
             else:
                 lines.append(f"Среднее за день · {d['count']}")
-        lines.append(f"Скорость: {d['speed']} симв./мин")
+        lines.append(f"CPM: {d['speed']}")
         lines.append(f"Точность: {d['accuracy']:.1f}%")
 
         cr.select_font_face("sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)

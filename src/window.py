@@ -181,8 +181,8 @@ class RytmografWindow(Gtk.ApplicationWindow):
 
         live_panel = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=24)
         live_panel.add_css_class("live-panel")
-        self.speed_label = self._make_metric(live_panel, "Скорость (симв./мин)", "metric-cpm")
-        self.wpm_label = self._make_metric(live_panel, "Скорость (слов/мин)", "metric-wpm")
+        self.speed_label = self._make_metric(live_panel, "CPM", "metric-cpm")
+        self.wpm_label = self._make_metric(live_panel, "WPM", "metric-wpm")
         self.accuracy_label = self._make_metric(live_panel, "Точность", "metric-accuracy")
         self.time_label = self._make_metric(live_panel, "Время")
         self.errors_label = self._make_metric(live_panel, "Ошибки", "metric-errors")
