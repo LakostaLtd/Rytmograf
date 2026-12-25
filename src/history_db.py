@@ -123,5 +123,12 @@ class HistoryDB:
         row = cur.fetchone()
         return float(row[0]) if row else 0.0
 
+    def get_total_days(self):
+        cur = self.conn.execute(
+            "SELECT COUNT(DISTINCT substr(date, 1, 10)) FROM results"
+        )
+        row = cur.fetchone()
+        return int(row[0]) if row and row[0] is not None else 0
+
     def close(self):
         self.conn.close()

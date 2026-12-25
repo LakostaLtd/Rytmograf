@@ -218,3 +218,7 @@ label.key-rate-low {
     color: #83cdbd;
 }
 
+.live-panel label.metric-days {
+    color: #5a626b;
+}
+

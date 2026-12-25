@@ -60,6 +60,7 @@ class RytmografWindow(Gtk.ApplicationWindow):
         self._load_random_exercise()
         self._update_live_metrics()
         self._update_today_duration()
+        self._update_days_count()
 
         self.connect("close-request", self._on_close_request)
 
@@ -188,6 +189,20 @@ class RytmografWindow(Gtk.ApplicationWindow):
         self.time_label = self._make_metric(live_panel, "Время")
         self.errors_label = self._make_metric(live_panel, "Ошибки", "metric-errors")
         self.today_label = self._make_metric(live_panel, "Сессия")
+
+        self.days_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        self.days_box.set_hexpand(True)
+        self.days_box.set_halign(Gtk.Align.END)
+        days_caption = Gtk.Label(label="Дней")
+        days_caption.add_css_class("dim-label")
+        days_caption.set_halign(Gtk.Align.END)
+        self.days_label = Gtk.Label(label="—")
+        self.days_label.add_css_class("title-4")
+        self.days_label.add_css_class("metric-days")
+        self.days_label.set_halign(Gtk.Align.END)
+        self.days_box.append(days_caption)
+        self.days_box.append(self.days_label)
+        live_panel.append(self.days_box)
 
         self.record_badge = Gtk.Label(label="★ Новый рекорд")
         self.record_badge.add_css_class("record-badge")
@@ -642,6 +657,10 @@ class RytmografWindow(Gtk.ApplicationWindow):
         seconds = self.history.get_today_duration()
         total = int(seconds)
         self.today_label.set_text(f"{total // 60:02d}:{total % 60:02d}")
+
+    def _update_days_count(self):
+        days = self.history.get_total_days()
+        self.days_label.set_text(str(days))
 
     @staticmethod
     def _format_time(seconds: float) -> str:
