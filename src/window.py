@@ -52,6 +52,7 @@ class RytmografWindow(Gtk.ApplicationWindow):
         self._done_fade_timer = None
         self._confetti_particles = []
         self._confetti_timer = None
+        self._mini_hover_x = None
 
         self._build_ui()
         self._apply_settings()
@@ -224,6 +225,10 @@ class RytmografWindow(Gtk.ApplicationWindow):
         self.speed_chart.set_content_height(120)
         self.speed_chart.set_hexpand(True)
         self.speed_chart.set_draw_func(self._draw_speed_chart)
+        motion = Gtk.EventControllerMotion()
+        motion.connect("motion", self._on_speed_chart_motion)
+        motion.connect("leave", self._on_speed_chart_leave)
+        self.speed_chart.add_controller(motion)
         box.append(self.speed_chart)
 
         buttons_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
@@ -667,15 +672,24 @@ class RytmografWindow(Gtk.ApplicationWindow):
     # ---------- Мини-график скорости ----------
 
     def _draw_speed_chart(self, area, cr, width, height):
+
         cr.set_source_rgb(0.137, 0.153, 0.184)
         cr.paint()
+
+        if self.engine.is_active and self.training_start_time is not None:
+            cr.set_source_rgb(0.61, 0.65, 0.67)
+            cr.select_font_face("sans", 0, 0)
+            cr.set_font_size(11)
+            cr.move_to(8, height / 2 + 4)
+            cr.show_text("График скорости появится после завершения")
+            return
 
         if len(self.speed_history) < 2:
             cr.set_source_rgb(0.61, 0.65, 0.67)
             cr.select_font_face("sans", 0, 0)
             cr.set_font_size(11)
             cr.move_to(8, height / 2 + 4)
-            cr.show_text("График скорости появится во время набора")
+            cr.show_text("График скорости появится после завершения")
             return
 
         # Обрезка хвоста по последнему нажатию клавиши
@@ -737,6 +751,70 @@ class RytmografWindow(Gtk.ApplicationWindow):
             else:
                 cr.line_to(x, y)
         cr.stroke()
+
+        # Tooltip при наведении мыши
+        if self._mini_hover_x is not None and len(history) > 0:
+            self._draw_speed_chart_tooltip(cr, width, height, margin_left, margin_right, margin_top, margin_bottom, history, x_for, y_for, plot_w)
+
+    def _draw_speed_chart_tooltip(self, cr, width, height, margin_left, margin_right, margin_top, margin_bottom, history, x_for, y_for, plot_w):
+        # Найти ближайшую точку по x
+        best_i = min(range(len(history)), key=lambda i: abs(x_for(history[i][0]) - self._mini_hover_x))
+        if abs(x_for(history[best_i][0]) - self._mini_hover_x) > plot_w / len(history) / 2 + 20:
+            return
+
+        t, s = history[best_i]
+        x = x_for(t)
+
+        # Вертикальная линия
+        cr.set_source_rgba(1, 1, 1, 0.2)
+        cr.set_line_width(1)
+        cr.move_to(x, margin_top)
+        cr.line_to(x, margin_top + (height - margin_top - margin_bottom))
+        cr.stroke()
+
+        # Текст
+        time_str = self._format_time(t)
+        lines = [f"Скорость: {s} симв./мин", f"Время: {time_str}"]
+
+        cr.select_font_face("sans", 0, 0)
+        cr.set_font_size(11)
+
+        max_w = 0
+        for line in lines:
+            ext = cr.text_extents(line)
+            max_w = max(max_w, ext.width)
+
+        padding = 8
+        line_h = 15
+        box_w = max_w + padding * 2
+        box_h = len(lines) * line_h + padding * 2
+
+        bx = x + 12
+        if bx + box_w > width - 10:
+            bx = x - box_w - 12
+        by = margin_top + 6
+
+        # Фон
+        cr.set_source_rgba(0.10, 0.12, 0.14, 0.95)
+        cr.rectangle(bx, by, box_w, box_h)
+        cr.fill_preserve()
+        cr.set_source_rgba(1, 1, 1, 0.15)
+        cr.set_line_width(1)
+        cr.stroke()
+
+        # Текст
+        cr.set_source_rgb(0.95, 0.96, 0.96)
+        for idx, line in enumerate(lines):
+            cr.move_to(bx + padding, by + padding + (idx + 1) * line_h - 4)
+            cr.show_text(line)
+
+    def _on_speed_chart_motion(self, _controller, x, y):
+        self._mini_hover_x = x
+        self.speed_chart.queue_draw()
+
+    def _on_speed_chart_leave(self, _controller):
+        self._mini_hover_x = None
+        self.speed_chart.queue_draw()
 
     # ---------- Рендер ----------
 

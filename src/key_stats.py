@@ -84,7 +84,7 @@ class KeyStats:
                    (errors + correct) AS total
             FROM key_stats
             WHERE (errors + correct) >= ?
-            ORDER BY rate DESC, errors DESC
+            ORDER BY errors DESC, rate DESC
             LIMIT ?
             """,
             (MIN_TOTAL, limit),
