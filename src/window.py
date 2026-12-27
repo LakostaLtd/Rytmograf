@@ -489,6 +489,7 @@ class RytmografWindow(Gtk.ApplicationWindow):
         self._render_text()
         self._update_live_metrics()
         self._update_today_duration()
+        self._update_days_count()
         self.speed_chart.queue_draw()
 
     def _hide_record_badge(self):
