@@ -24,6 +24,7 @@ class ChartDialog(Gtk.Dialog):
         self.history_db = history_db
         self.period = "10days"
         self.hover_x = None
+        self.hover_y = None
         self.data = []
         self.show_speed = True
         self.show_accuracy = True
@@ -195,10 +196,12 @@ class ChartDialog(Gtk.Dialog):
 
     def _on_motion(self, _controller, x, y):
         self.hover_x = x
+        self.hover_y = y
         self.area.queue_draw()
 
     def _on_leave(self, _controller):
         self.hover_x = None
+        self.hover_y = None
         self.area.queue_draw()
 
     def _on_accuracy_toggled(self, checkbox):
@@ -396,11 +399,19 @@ class ChartDialog(Gtk.Dialog):
         d = self.data[best_i]
         x = x_for(best_i)
 
+        # Перекрестие: вертикальная линия на x + горизонтальная на уровне точности
         cr.set_source_rgba(1, 1, 1, 0.2)
         cr.set_line_width(1)
         cr.move_to(x, margin["top"])
         cr.line_to(x, margin["top"] + (height - margin["top"] - margin["bottom"]))
         cr.stroke()
+
+        if self.hover_y is not None:
+            cr.set_source_rgba(1, 1, 1, 0.2)
+            cr.set_line_width(1)
+            cr.move_to(margin["left"], self.hover_y)
+            cr.line_to(margin["left"] + plot_w, self.hover_y)
+            cr.stroke()
 
         date_str = d["date"][:10]
         try:

@@ -8,7 +8,7 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Gdk", "4.0")
-from gi.repository import Gdk, GLib, Gtk, Pango
+from gi.repository import Gdk, Gio, GLib, Gtk, Pango
 
 from .chart_dialog import ChartDialog
 from .history_db import HistoryDB
@@ -270,7 +270,16 @@ class RytmografWindow(Gtk.ApplicationWindow):
         buttons_row.append(self.change_button)
         buttons_row.append(self.history_button)
         buttons_row.append(self.chart_button)
-        buttons_row.append(self.key_stats_button)
+
+        spacer = Gtk.Box()
+        spacer.set_hexpand(True)
+        buttons_row.append(spacer)
+
+        self.load_button = self._make_icon_button(
+            "file-plus.svg", "Загрузить текст", self._on_load_clicked
+        )
+        buttons_row.append(self.load_button)
+
         box.append(buttons_row)
 
         self.overlay = Gtk.Overlay()
@@ -453,6 +462,97 @@ class RytmografWindow(Gtk.ApplicationWindow):
         self.speed_chart.queue_draw()
         self._hide_record_badge()
         self._load_random_exercise()
+    
+    def _on_load_clicked(self, _button):
+        dialog = Gtk.FileDialog()
+        dialog.set_title("Загрузить текст")
+        txt_filter = Gtk.FileFilter()
+        txt_filter.set_name("TXT files")
+        txt_filter.add_suffix("txt")
+        filters = Gio.ListStore.new(Gtk.FileFilter)
+        filters.append(txt_filter)
+        dialog.set_filters(filters)
+        dialog.open(self, None, self._on_file_chosen)
+
+    def _on_file_chosen(self, dialog, result):
+        try:
+            file = dialog.open_finish(result)
+        except GLib.Error:
+            return
+        if file is None:
+            return
+
+        path = file.get_path()
+        if path is None:
+            self._show_error("Не удалось получить путь к файлу.")
+            return
+
+        if not path.lower().endswith(".txt"):
+            self._show_error("Файл должен быть .txt")
+            return
+
+        try:
+            size = os.path.getsize(path)
+        except OSError as e:
+            self._show_error(f"Не удалось прочитать файл: {e}")
+            return
+
+        if size > 1024 * 1024:
+            self._show_error("Файл больше 1 МБ.")
+            return
+
+        try:
+            with open(path, "r", encoding="utf-8", errors="replace") as f:
+                contents = f.read()
+        except OSError as e:
+            self._show_error(f"Не удалось прочитать файл: {e}")
+            return
+
+        contents = contents.replace("\r\n", "\n").replace("\r", "\n")
+        contents = " ".join(line.strip() for line in contents.split("\n") if line.strip())
+        if not contents:
+            self._show_error("Файл пустой.")
+            return
+
+        self._load_custom_text(contents, os.path.basename(path))
+
+    def _load_custom_text(self, text: str, title: str):
+
+        from .text_loader import Exercise, Level
+
+        self._stop_live_timer()
+        self.training_start_time = None
+        self.training_duration = 0.0
+        self._current_run_is_record = False
+        self.speed_history = []
+        self._last_keypress_time = None
+        self.speed_chart.queue_draw()
+        self._hide_record_badge()
+        self._hide_done_label()
+
+        self.current_exercise = Exercise(
+            id=f"custom-{int(time.time())}",
+            title=title,
+            text=text,
+            level=Level.NONE,
+        )
+
+        self.engine.load(text)
+        self.engine.start()
+        self.text_buffer.set_text("")
+        self.text_buffer.set_text(self.engine.text)
+        self._render_text()
+        self._update_live_metrics()
+        self.continue_button.set_sensitive(False)
+        self.continue_button.remove_css_class("suggested-action")
+        self.text_view.grab_focus()
+
+    def _show_error(self, message: str):
+        dlg = Gtk.AlertDialog()
+        dlg.set_message(message)
+        dlg.set_buttons(["OK"])
+        dlg.set_default_button(0)
+        dlg.show(self)
 
     def _finish_training(self):
         if self.training_start_time is not None:
