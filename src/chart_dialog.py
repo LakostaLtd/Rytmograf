@@ -25,6 +25,7 @@ class ChartDialog(Gtk.Dialog):
         self.period = "10days"
         self.hover_x = None
         self.data = []
+        self.show_speed = True
         self.show_accuracy = True
         self.show_trend = False
 
@@ -58,6 +59,9 @@ class ChartDialog(Gtk.Dialog):
         trend_legend.set_markup(
             '<span foreground="#e0be69">●</span> Тренд скорости'
         )
+        self.show_speed_check = Gtk.CheckButton(label="Скорость")
+        self.show_speed_check.set_active(True)
+        self.show_speed_check.connect("toggled", self._on_speed_toggled)
         self.show_accuracy_check = Gtk.CheckButton(label="Точность")
         self.show_accuracy_check.set_active(True)
         self.show_accuracy_check.connect("toggled", self._on_accuracy_toggled)
@@ -67,6 +71,7 @@ class ChartDialog(Gtk.Dialog):
         legend.append(speed_legend)
         legend.append(acc_legend)
         legend.append(trend_legend)
+        legend.append(self.show_speed_check)
         legend.append(self.show_accuracy_check)
         legend.append(self.show_trend_check)
         box.append(legend)
@@ -200,6 +205,10 @@ class ChartDialog(Gtk.Dialog):
         self.show_accuracy = checkbox.get_active()
         self.area.queue_draw()
 
+    def _on_speed_toggled(self, checkbox):
+        self.show_speed = checkbox.get_active()
+        self.area.queue_draw()
+
     def _on_trend_toggled(self, checkbox):
         self.show_trend = checkbox.get_active()
         self.area.queue_draw()
@@ -308,7 +317,8 @@ class ChartDialog(Gtk.Dialog):
                     cr.line_to(x, y)
             cr.stroke()
 
-        draw_series(y_speed, (0.22, 0.56, 0.24), line_width=2)   # травяной #388e3c
+        if self.show_speed:
+            draw_series(y_speed, (0.22, 0.56, 0.24), line_width=2)   # травяной #388e3c
         if self.show_accuracy:
             draw_series(y_acc, (0.27, 0.29, 0.32), line_width=1)     # тёмно-серый #454b52
 
@@ -367,11 +377,12 @@ class ChartDialog(Gtk.Dialog):
                 cr.arc(x, y_acc(d["accuracy"]), 1, 0, 2 * math.pi)
                 cr.fill()
 
-        for i, d in enumerate(self.data):
-            x = x_for(i)
-            cr.set_source_rgb(0.22, 0.56, 0.24)
-            cr.arc(x, y_speed(d["speed"]), 1, 0, 2 * math.pi)
-            cr.fill()
+        if self.show_speed:
+            for i, d in enumerate(self.data):
+                x = x_for(i)
+                cr.set_source_rgb(0.22, 0.56, 0.24)
+                cr.arc(x, y_speed(d["speed"]), 1, 0, 2 * math.pi)
+                cr.fill()
 
         # Tooltip
         if self.hover_x is not None and n > 0:
