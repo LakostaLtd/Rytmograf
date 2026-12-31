@@ -169,6 +169,7 @@ class RytmografWindow(Gtk.ApplicationWindow):
             if width > 0 and height > 0:
                 self.settings.window_width = width
                 self.settings.window_height = height
+        self.history.backup()
         self.history.close()
         self.key_stats.close()
         return False

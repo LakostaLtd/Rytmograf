@@ -11,3 +11,4 @@ commitall
 download_texts.py
 generate_word_texts.py
 generate_from_monkeytype.py
+generate_from_monkeytype_short.py

@@ -5,8 +5,7 @@ import gi
 import cairo
 
 gi.require_version("Gtk", "4.0")
-from gi.repository import GLib, Gtk
-
+from gi.repository import Gio, GLib, Gtk
 
 PERIODS = [
     ("day", "День", 0),
@@ -89,10 +88,13 @@ class ChartDialog(Gtk.Dialog):
 
         box.append(self.area)
 
+        save_button = Gtk.Button(label="Сохранить SVG")
+        save_button.connect("clicked", self._on_save_clicked)
         close_button = Gtk.Button(label="Закрыть")
         close_button.connect("clicked", lambda *_: self.close())
         close_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         close_row.set_halign(Gtk.Align.END)
+        close_row.append(save_button)
         close_row.append(close_button)
         box.append(close_row)
 
@@ -203,6 +205,43 @@ class ChartDialog(Gtk.Dialog):
         self.hover_x = None
         self.hover_y = None
         self.area.queue_draw()
+
+    def _on_save_clicked(self, _button):
+        dialog = Gtk.FileDialog()
+        dialog.set_title("Сохранить график как SVG")
+        dialog.set_initial_name("rytmograf_chart.svg")
+        svg_filter = Gtk.FileFilter()
+        svg_filter.set_name("SVG files")
+        svg_filter.add_suffix("svg")
+        filters = Gio.ListStore.new(Gtk.FileFilter)
+        filters.append(svg_filter)
+        dialog.set_filters(filters)
+        dialog.save(self, None, self._on_save_finished)
+
+    def _on_save_finished(self, dialog, result):
+        try:
+            file = dialog.save_finish(result)
+        except GLib.Error:
+            return
+        if file is None:
+            return
+        path = file.get_path()
+        if path is None:
+            return
+        if not path.lower().endswith(".svg"):
+            path += ".svg"
+
+        try:
+            surface = cairo.SVGSurface(path, 1600, 1000)
+            cr = cairo.Context(surface)
+            self._draw(None, cr, 1600, 1000)
+            surface.finish()
+        except Exception as e:
+            dlg = Gtk.AlertDialog()
+            dlg.set_message(f"Не удалось сохранить: {e}")
+            dlg.set_buttons(["OK"])
+            dlg.set_default_button(0)
+            dlg.show(self)
 
     def _on_accuracy_toggled(self, checkbox):
         self.show_accuracy = checkbox.get_active()

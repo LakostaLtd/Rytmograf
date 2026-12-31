@@ -1,5 +1,6 @@
 import os
 import sqlite3
+import sys
 from datetime import datetime
 
 from gi.repository import GLib
@@ -13,9 +14,12 @@ def _db_path() -> str:
 
 class HistoryDB:
     def __init__(self):
+        existed = os.path.exists(_db_path())
         self.conn = sqlite3.connect(_db_path())
         self.conn.row_factory = sqlite3.Row
         self._init_schema()
+        if existed:
+            self.backup()
 
     def _init_schema(self):
         self.conn.execute(
@@ -129,6 +133,24 @@ class HistoryDB:
         )
         row = cur.fetchone()
         return int(row[0]) if row and row[0] is not None else 0
+
+    def backup(self):
+        db_path = _db_path()
+        bak_path = db_path + ".bak"
+        tmp_path = bak_path + ".tmp"
+        try:
+            if os.path.exists(tmp_path):
+                os.remove(tmp_path)
+            escaped = tmp_path.replace("'", "''")
+            self.conn.execute(f"VACUUM INTO '{escaped}'")
+            os.replace(tmp_path, bak_path)
+        except Exception as e:
+            print(f"Не удалось создать резервную копию БД: {e}", file=sys.stderr)
+            if os.path.exists(tmp_path):
+                try:
+                    os.remove(tmp_path)
+                except OSError:
+                    pass
 
     def close(self):
         self.conn.close()
