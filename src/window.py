@@ -67,6 +67,49 @@ class RytmografWindow(Gtk.ApplicationWindow):
         if self.settings.window_maximized:
             self.maximize()
 
+    def _handle_hotkey(self, keyval, keycode, state):
+        ctrl = bool(state & Gdk.ModifierType.CONTROL_MASK)
+        if not ctrl:
+            return False
+        # Не реагируем, если зажат Alt или Super (чтобы не перехватывать чужие комбинации)
+        if state & (Gdk.ModifierType.ALT_MASK | Gdk.ModifierType.SUPER_MASK):
+            return False
+
+        letter = self._keycode_to_letter(keycode)
+        if letter is None:
+            return False
+
+        if letter == "n":
+            self._on_change_clicked(None)
+            return True
+        if letter == "r":
+            self._on_reset_clicked(None)
+            return True
+        if letter == "h":
+            self._on_history_clicked(None)
+            return True
+        if letter == "g":
+            self._on_chart_clicked(None)
+            return True
+        if letter == "k":
+            self._on_key_stats_clicked(None)
+            return True
+        if letter == "o":
+            self._on_load_clicked(None)
+            return True
+        return False
+
+    def _keycode_to_letter(self, keycode):
+        mapping = {
+            57: "n",
+            27: "r",
+            43: "h",
+            42: "g",
+            45: "k",
+            32: "o",
+        }
+        return mapping.get(keycode)
+
     # ---------- Каталог ----------
 
     def _ensure_texts_dir(self):
@@ -270,6 +313,7 @@ class RytmografWindow(Gtk.ApplicationWindow):
         buttons_row.append(self.change_button)
         buttons_row.append(self.history_button)
         buttons_row.append(self.chart_button)
+        buttons_row.append(self.key_stats_button)
 
         spacer = Gtk.Box()
         spacer.set_hexpand(True)
@@ -366,6 +410,10 @@ class RytmografWindow(Gtk.ApplicationWindow):
         self.add_controller(controller)
 
     def _on_key_pressed(self, _controller, keyval, keycode, state):
+        # Горячие клавиши (проверяем до всего остального)
+        if self._handle_hotkey(keyval, keycode, state):
+            return True
+
         if not self.engine.is_active:
             return False
 

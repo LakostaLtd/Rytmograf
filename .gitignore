@@ -8,3 +8,6 @@ build/
 dist/
 OldTexts
 commitall
+download_texts.py
+generate_word_texts.py
+generate_from_monkeytype.py
